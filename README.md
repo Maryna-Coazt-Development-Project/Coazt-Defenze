@@ -1,37 +1,49 @@
-# Coazt Defenze
+# Coazt Defenze — Phase 3: Full-Screen Game Experience
 
-A browser-based coastal defense strategy game by Maryna Coazt Development Project.
+This update transforms the existing Phaser game into a full-screen game application. It is not a separate promotional website.
 
-## Development status
-- Phase 1: Repository and website foundation.
-- Phase 2: Playable Phaser prototype — turret placement, enemy waves, credits, lives and score.
-- Phase 3: Supabase authentication and player profiles.
-- Phase 4: Secure score submission and leaderboards.
-- Phase 5: Realtime community chat and moderation.
-- Phase 6: Testing and release.
+## What changed
+- Replaced the conventional website landing page with an in-game main menu rendered by Phaser.
+- Added a guest deployment route directly into the existing tower-defense gameplay.
+- Added a registered-player information panel. Real accounts are intentionally deferred until Phase 6 and require Supabase setup.
+- Added in-game pause, resume, return-to-menu, redeploy and main-menu controls.
+- Added a browser fullscreen control and responsive game container.
+- Preserved the existing Phase 2 tower-defense mechanics: enemy pathing, turret placement, automatic targeting, credits, score, waves and base integrity.
 
-## Run locally
-Requires Node.js 20.19+ or 22.12+ and npm.
+## Files to replace / add
+Replace these existing files:
+- `index.html`
+- `src/main.js`
+- `src/app.js`
+- `src/game/createGame.js`
+- `src/game/scenes/PlayScene.js`
+- `src/styles/main.css`
+- `src/styles/phase2-game.css`
+
+Add this new file:
+- `src/game/scenes/MainMenuScene.js`
+
+Do not delete other project files. Keep the existing `package.json`, `vite.config.js`, `src/game/gameConfig.js`, workflow and other repository files unchanged.
+
+## Test locally
+Requires Node.js 20.19+ or 22.12+.
 
 ```bash
 npm install
 npm run dev
 ```
 
-## Build
+Production build:
+
 ```bash
 npm run build
-npm run preview
 ```
 
-## GitHub Pages
-Vite base path is `/Maryna-Defenze/`. In repository Settings → Pages, select GitHub Actions as the publishing source.
+## Current limitations
+- Guest gameplay is available, but guest progress is not saved.
+- Registered-player login/signup is not active yet.
+- Supabase is not required for Phase 3. Connect it in Phase 6 before implementing real accounts and cloud saves.
+- This phase improves the application flow and presentation; it does not yet add the full illustrated asset library, advanced towers, heroes, campaign maps or boss encounters. Those belong to later gameplay phases.
 
-## Controls
-- Click or tap an empty gold build pad to deploy a turret.
-- Each turret costs 60 credits.
-- Turrets automatically target enemies in range.
-- Stop enemies before they reach the command base.
-
-## Security
-Never expose a Supabase service-role or secret key in frontend code. Configure Row Level Security before enabling public database access.
+## Deployment
+Keep the repository's existing Vite base path and GitHub Actions deployment workflow. This update does not require changes to either.
