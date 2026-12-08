@@ -1,108 +1,49 @@
 import Phaser from 'phaser';
-import { TOWER_DEFINITIONS } from '../data/towers.js';
+import { TOWER_DEFINITIONS, TOWER_SPECIALISATIONS } from '../data/towers.js';
 import { ENEMY_DEFINITIONS } from '../data/enemies.js';
 import { selectNearestTarget } from '../systems/targetingSystem.js';
 import { createWavePlan } from '../systems/waveDirector.js';
 import { calculateDamage } from '../systems/combatMath.js';
+import { createTowerState, canAffordTower, getUpgradeCost, upgradeTower, specialiseTower, getTowerStats, getSellRefund } from '../systems/towerSystem.js';
 
-const W = 1000, H = 600;
-const MARKSMAN = TOWER_DEFINITIONS.marksman;
-
+const W=1000,H=600, IDS=Object.keys(TOWER_DEFINITIONS);
 export class PlayScene extends Phaser.Scene {
-  constructor() { super('PlayScene'); }
-  init(data) { this.accessMode = data?.accessMode || 'guest'; }
-  create() {
-    this.credits=180; this.lives=15; this.score=0; this.wave=1;
-    this.spawned=0; this.spawnTimer=1; this.enemies=[]; this.turrets=[]; this.pads=[];
-    this.ended=false; this.isPaused=false; this.wavePlan=createWavePlan(this.wave);
+  constructor(){super('PlayScene');}
+  init(data){this.accessMode=data?.accessMode||'guest';}
+  create(){
+    this.credits=180;this.lives=15;this.score=0;this.wave=1;this.spawned=0;this.spawnTimer=1;
+    this.enemies=[];this.turrets=[];this.pads=[];this.ended=false;this.isPaused=false;this.panelObjects=[];this.wavePlan=createWavePlan(this.wave);
     this.path=[[-25,300],[190,300],[190,170],[430,170],[430,445],[720,445],[720,300],[950,300]];
-    this.drawMap(); this.makeHud(); this.makePads(); this.refresh();
-    this.input.keyboard?.on('keydown-ESC', this.togglePause, this);
-    this.input.keyboard?.on('keydown-P', this.togglePause, this);
-    this.events.once('shutdown', () => {
-      this.input.keyboard?.off('keydown-ESC', this.togglePause, this);
-      this.input.keyboard?.off('keydown-P', this.togglePause, this);
-    });
+    this.drawMap();this.makeHud();this.makePads();this.refresh();
+    this.input.keyboard?.on('keydown-ESC',this.togglePause,this);this.input.keyboard?.on('keydown-P',this.togglePause,this);
+    this.events.once('shutdown',()=>{this.input.keyboard?.off('keydown-ESC',this.togglePause,this);this.input.keyboard?.off('keydown-P',this.togglePause,this);});
   }
-  drawMap() {
-    const g=this.add.graphics();
-    g.fillStyle(0x0a1b2a).fillRect(0,0,W,H); g.fillStyle(0x10364a).fillRect(0,76,W,450);
-    g.fillStyle(0x1c493f).fillRect(0,0,W,76).fillRect(0,526,W,74); g.lineStyle(1,0x28556a,.3);
-    for(let x=0;x<W;x+=50) g.lineBetween(x,76,x,526); for(let y=100;y<526;y+=50) g.lineBetween(0,y,W,y);
-    g.lineStyle(46,0x806d4b,.95).beginPath().moveTo(...this.path[0]); this.path.slice(1).forEach(p=>g.lineTo(...p)); g.strokePath();
-    g.lineStyle(2,0xd7ad62,.4).beginPath().moveTo(...this.path[0]); this.path.slice(1).forEach(p=>g.lineTo(...p)); g.strokePath();
-    g.fillStyle(0x142d40).fillRoundedRect(884,244,92,112,9); g.lineStyle(3,0xd7ad62).strokeRoundedRect(884,244,92,112,9);
-    g.fillStyle(0xd7ad62).fillCircle(930,280,13); g.fillStyle(0x0a1b2a).fillRect(922,298,16,35);
-    this.add.text(930,367,'COMMAND BASE',{fontSize:'10px',color:'#f1d9ad',fontStyle:'bold'}).setOrigin(.5);
-    this.add.text(22,555,'COASTAL DEFENSE ZONE / SECTOR 01',{fontSize:'10px',color:'#9bb4c4'});
+  drawMap(){const g=this.add.graphics();g.fillStyle(0x0a1b2a).fillRect(0,0,W,H);g.fillStyle(0x10364a).fillRect(0,76,W,450);g.fillStyle(0x1c493f).fillRect(0,0,W,76).fillRect(0,526,W,74);g.lineStyle(1,0x28556a,.3);for(let x=0;x<W;x+=50)g.lineBetween(x,76,x,526);for(let y=100;y<526;y+=50)g.lineBetween(0,y,W,y);g.lineStyle(46,0x806d4b,.95).beginPath().moveTo(...this.path[0]);this.path.slice(1).forEach(p=>g.lineTo(...p));g.strokePath();g.lineStyle(2,0xd7ad62,.4).beginPath().moveTo(...this.path[0]);this.path.slice(1).forEach(p=>g.lineTo(...p));g.strokePath();g.fillStyle(0x142d40).fillRoundedRect(884,244,92,112,9);g.lineStyle(3,0xd7ad62).strokeRoundedRect(884,244,92,112,9);g.fillStyle(0xd7ad62).fillCircle(930,280,13);g.fillStyle(0x0a1b2a).fillRect(922,298,16,35);this.add.text(930,367,'COMMAND BASE',{fontSize:'10px',color:'#f1d9ad',fontStyle:'bold'}).setOrigin(.5);this.add.text(22,555,'COASTAL DEFENSE ZONE / SECTOR 01',{fontSize:'10px',color:'#9bb4c4'});}
+  makeHud(){this.add.rectangle(W/2,28,W,56,0x07111d,.96);const s={fontSize:'13px',color:'#edf3fa',fontStyle:'bold'};this.hWave=this.add.text(22,17,'',s);this.hScore=this.add.text(220,17,'',s);this.hCredits=this.add.text(410,17,'',s);this.hLives=this.add.text(650,17,'',s);const p=this.add.rectangle(958,28,58,38,0x1b3447,1).setStrokeStyle(1,0xd7ad62).setInteractive({useHandCursor:true});this.add.text(958,28,'Ⅱ',{fontSize:'19px',color:'#f1d9ad'}).setOrigin(.5);p.on('pointerdown',()=>this.togglePause());this.notice=this.add.text(W/2,82,'SELECT A GOLD BUILD PAD TO CHOOSE A TOWER',{fontSize:'11px',color:'#f0d7aa',backgroundColor:'#0b1a28',padding:{x:10,y:7}}).setOrigin(.5,0);}
+  makePads(){[[100,155],[300,105],[350,270],[565,105],[570,350],[835,170],[835,475],[260,500]].forEach(([x,y])=>{const ring=this.add.circle(x,y,20,0x172a38).setStrokeStyle(2,0xd7ad62);const plus=this.add.text(x,y-1,'+',{fontSize:'23px',color:'#f1d9ad'}).setOrigin(.5);const zone=this.add.zone(x,y,48,48).setInteractive({useHandCursor:true});const pad={x,y,ring,plus,zone,built:false};zone.on('pointerdown',()=>this.openBuildMenu(pad));this.pads.push(pad);});}
+  clearPanel(){this.panelObjects.forEach(o=>o.destroy());this.panelObjects=[];}
+  panelText(x,y,text,style={},callback=null){const o=this.add.text(x,y,text,{fontSize:'12px',color:'#edf3fa',backgroundColor:'#183246',padding:{x:9,y:7},...style}).setOrigin(.5).setDepth(40);if(callback)o.setInteractive({useHandCursor:true}).on('pointerdown',callback);this.panelObjects.push(o);return o;}
+  openBuildMenu(pad){if(this.ended||this.isPaused||pad.built)return;this.clearPanel();this.selectedPad=pad;this.panelObjects.push(this.add.rectangle(500,300,540,300,0x071522,.97).setStrokeStyle(2,0xd7ad62).setDepth(39));this.panelText(500,178,'CHOOSE YOUR DEFENCE',{fontSize:'20px',color:'#e7c887',backgroundColor:'#102638',fontStyle:'bold'});IDS.forEach((id,i)=>{const d=TOWER_DEFINITIONS[id],x=310+(i%2)*380,y=245+Math.floor(i/2)*105,afford=canAffordTower(this.credits,id);this.panelText(x,y,`${d.name.toUpperCase()}  ·  ${d.cost} CREDITS\n${d.role}  |  DMG ${d.damage}  |  RNG ${d.range}\n${d.description}`,{fontSize:'11px',align:'center',backgroundColor:afford?'#183b4b':'#292f35',color:afford?'#edf3fa':'#87939b'},()=>this.build(pad,id));});this.panelText(500,420,'CLOSE',{backgroundColor:'#6c4931',fontStyle:'bold'},()=>this.clearPanel());}
+  build(pad,typeId){if(!pad||pad.built||this.ended||this.isPaused)return;const d=TOWER_DEFINITIONS[typeId];if(!canAffordTower(this.credits,typeId)){this.message('NOT ENOUGH CREDITS');return;}this.credits-=d.cost;pad.built=true;pad.ring.destroy();pad.plus.destroy();pad.zone.disableInteractive();const tower=createTowerState(typeId,pad.x,pad.y);tower.pad=pad;tower.cool=0;tower.objects=this.drawTower(tower);this.turrets.push(tower);this.clearPanel();this.message(`${d.name.toUpperCase()} DEPLOYED`);this.refresh();}
+  drawTower(t){const d=TOWER_DEFINITIONS[t.typeId],base=this.add.circle(t.x,t.y,16,0x1b4056).setStrokeStyle(3,d.color),core=this.add.circle(t.x,t.y,6,d.color),barrel=this.add.rectangle(t.x+9,t.y-2,25,7,0xd7ad62).setOrigin(.15,.5);const hit=this.add.zone(t.x,t.y,42,42).setInteractive({useHandCursor:true});hit.on('pointerdown',()=>this.openTowerMenu(t));return {base,core,barrel,hit};}
+  openTowerMenu(t){if(this.ended||this.isPaused)return;this.clearPanel();this.selectedTower=t;const d=TOWER_DEFINITIONS[t.typeId],stats=getTowerStats(t);this.panelObjects.push(this.add.rectangle(500,300,500,300,0x071522,.97).setStrokeStyle(2,d.color).setDepth(39));this.panelText(500,180,`${d.fullName.toUpperCase()} · LEVEL ${t.level}`,{fontSize:'19px',color:'#e7c887',backgroundColor:'#102638',fontStyle:'bold'});this.panelText(500,220,`Damage ${stats.damage.toFixed(1)}  ·  Range ${Math.round(stats.range)}  ·  Attack ${stats.fireRate.toFixed(2)}s`,{backgroundColor:'#102638'});
+    if(t.level===1){const cost=getUpgradeCost(t);this.panelText(500,285,`UPGRADE TO LEVEL 2 · ${cost} CREDITS`,{backgroundColor:this.credits>=cost?'#24513e':'#292f35'},()=>this.doUpgrade(t));}
+    if(t.level===2){const choices=TOWER_SPECIALISATIONS[t.typeId];choices.forEach((c,i)=>this.panelText(500,300+i*48,`${c.name.toUpperCase()} — ${c.description}`,{backgroundColor:'#244455',fontSize:'11px'},()=>this.doSpecialise(t,c.id)));}
+    const refund=getSellRefund(t);this.panelText(615,420,`SELL · +${refund}`,{backgroundColor:'#704033',fontStyle:'bold'},()=>this.sellTower(t));this.panelText(500,465,'CLOSE',{backgroundColor:'#334b5b'},()=>this.clearPanel());}
+  doUpgrade(t){const cost=getUpgradeCost(t);if(cost===null||this.credits<cost){this.message('NOT ENOUGH CREDITS');return;}this.credits-=cost;const next=upgradeTower(t);Object.assign(t,next);this.clearPanel();this.openTowerMenu(t);this.refresh();}
+  doSpecialise(t,id){const next=specialiseTower(t,id);if(!next)return;Object.assign(t,next);this.clearPanel();this.openTowerMenu(t);this.message(`${TOWER_SPECIALISATIONS[t.typeId].find(s=>s.id===id).name.toUpperCase()} SELECTED`);}
+  sellTower(t){this.credits+=getSellRefund(t);t.objects&&Object.values(t.objects).forEach(o=>o.destroy());if(t.defender)t.defender.destroy();this.turrets=this.turrets.filter(v=>v!==t);this.clearPanel();this.refresh();this.message('TOWER SOLD');}
+  spawn(){const def=ENEMY_DEFINITIONS[this.wavePlan.enemyTypeId],[x,y]=this.path[0],hp=Math.max(1,Math.ceil(def.health*this.wavePlan.healthScale));const body=this.add.circle(x,y,13,0xc85c58).setStrokeStyle(2,0xffb4a7),core=this.add.circle(x,y,4,0xffe3d9),back=this.add.rectangle(x,y-21,30,4,0x401f24),bar=this.add.rectangle(x-15,y-21,30,4,0xe87968).setOrigin(0,.5);this.enemies.push({typeId:def.id,x,y,body,core,back,bar,hp,maxHp:hp,speed:def.speed*this.wavePlan.speedScale,index:1,alive:true,slowTimer:0});if(++this.spawned>=this.wavePlan.count){this.spawned=0;this.wave++;this.wavePlan=createWavePlan(this.wave);this.message('INCOMING WAVE '+this.wave);this.refresh();}}
+  update(_,delta){if(this.ended||this.isPaused)return;const dt=Math.min(delta/1000,.05);this.spawnTimer-=dt;if(this.spawnTimer<=0){this.spawn();this.spawnTimer=this.wavePlan.spawnInterval;}
+    for(const e of [...this.enemies]){let blocked=false;for(const t of this.turrets.filter(v=>v.typeId==='barracks')){if(Math.hypot(e.x-t.x,e.y-t.y)<t.rangeBlock){blocked=true;t.defender.rotation=Phaser.Math.Angle.Between(t.x,t.y,e.x,e.y);if(t.cool<=0){t.cool=1.0;this.hitEnemy(e,t,getTowerStats(t).damage,'physical');}break;}}if(blocked)continue;const point=this.path[e.index];if(!point)continue;const dx=point[0]-e.x,dy=point[1]-e.y,d=Math.hypot(dx,dy),step=e.speed*(e.slowTimer>0?.55:1)*dt;e.slowTimer=Math.max(0,e.slowTimer-dt);if(d<=step+2){e.x=point[0];e.y=point[1];e.index++;if(e.index>=this.path.length){this.remove(e);this.lives--;this.refresh();if(this.lives<=0)this.gameOver();continue;}}else{e.x+=dx/d*step;e.y+=dy/d*step;}e.body.setPosition(e.x,e.y);e.core.setPosition(e.x,e.y);e.back.setPosition(e.x,e.y-21);e.bar.setPosition(e.x-15,e.y-21);}
+    for(const t of this.turrets){const d=TOWER_DEFINITIONS[t.typeId],stats=getTowerStats(t);t.cool-=dt;if(t.typeId==='barracks'){if(!t.defender){t.defender=this.add.circle(t.x+26,t.y,9,0x9ebd8e).setStrokeStyle(2,0x304c35);t.rangeBlock=stats.range*.55;}continue;}const target=selectNearestTarget(t,this.enemies,{...d,range:stats.range},ENEMY_DEFINITIONS);if(!target)continue;t.objects.barrel.rotation=Phaser.Math.Angle.Between(t.x,t.y,target.x,target.y);if(t.cool<=0){t.cool=stats.fireRate;const shot=this.add.circle(t.x,t.y, t.typeId==='artillery'?6:4,d.color);this.tweens.add({targets:shot,x:target.x,y:target.y,duration:t.typeId==='artillery'?320:180,onComplete:()=>{shot.destroy();if(!target.alive||this.ended)return;if(t.typeId==='artillery'){this.enemies.filter(e=>e.alive&&Math.hypot(e.x-target.x,e.y-target.y)<=stats.splashRadius).forEach(e=>this.hitEnemy(e,t,stats.damage,'physical'));}else{this.hitEnemy(target,t,stats.damage,d.damageType);if(stats.slow)target.slowTimer=2;}}});}}
   }
-  makeHud() {
-    this.add.rectangle(W/2,28,W,56,0x07111d,.96); const s={fontSize:'13px',color:'#edf3fa',fontStyle:'bold'};
-    this.hWave=this.add.text(22,17,'',s); this.hScore=this.add.text(245,17,'',s); this.hCredits=this.add.text(465,17,'',s); this.hLives=this.add.text(710,17,'',s);
-    const pauseBg=this.add.rectangle(958,28,58,38,0x1b3447,1).setStrokeStyle(1,0xd7ad62).setInteractive({useHandCursor:true});
-    this.add.text(958,28,'Ⅱ',{fontSize:'19px',color:'#f1d9ad'}).setOrigin(.5); pauseBg.on('pointerdown',()=>this.togglePause());
-    this.notice=this.add.text(W/2,82,'SELECT A GOLD BUILD PAD · '+MARKSMAN.name.toUpperCase()+' COST: '+MARKSMAN.cost,{fontSize:'11px',color:'#f0d7aa',backgroundColor:'#0b1a28',padding:{x:10,y:7}}).setOrigin(.5,0);
-  }
-  makePads() {
-    [[100,155],[300,105],[350,270],[565,105],[570,350],[835,170],[835,475],[260,500]].forEach(([x,y])=>{
-      const ring=this.add.circle(x,y,20,0x172a38).setStrokeStyle(2,0xd7ad62); const plus=this.add.text(x,y-1,'+',{fontSize:'23px',color:'#f1d9ad'}).setOrigin(.5);
-      const zone=this.add.zone(x,y,48,48).setInteractive({useHandCursor:true}); const pad={x,y,ring,plus,zone,built:false};
-      zone.on('pointerdown',()=>this.build(pad)); this.pads.push(pad);
-    });
-  }
-  build(p) {
-    if(this.ended||this.isPaused||p.built)return; if(this.credits<MARKSMAN.cost){this.message('NOT ENOUGH CREDITS');return;}
-    this.credits-=MARKSMAN.cost; p.built=true; p.ring.destroy(); p.plus.destroy(); p.zone.disableInteractive();
-    const base=this.add.circle(p.x,p.y,16,0x1b4056).setStrokeStyle(3,0x6db5d2); const barrel=this.add.rectangle(p.x+9,p.y-2,25,7,0xd7ad62).setOrigin(.15,.5);
-    this.add.circle(p.x,p.y,5,0xe8f5ff); this.turrets.push({typeId:MARKSMAN.id,x:p.x,y:p.y,base,barrel,cool:0});
-    this.message('MARKSMAN TOWER DEPLOYED'); this.refresh();
-  }
-  spawn() {
-    const definition=ENEMY_DEFINITIONS[this.wavePlan.enemyTypeId], [x,y]=this.path[0], hp=Math.max(1,Math.ceil(definition.health*this.wavePlan.healthScale));
-    const body=this.add.circle(x,y,13,0xc85c58).setStrokeStyle(2,0xffb4a7), core=this.add.circle(x,y,4,0xffe3d9);
-    const back=this.add.rectangle(x,y-21,30,4,0x401f24), bar=this.add.rectangle(x-15,y-21,30,4,0xe87968).setOrigin(0,.5);
-    this.enemies.push({typeId:definition.id,x,y,body,core,back,bar,hp,maxHp:hp,speed:definition.speed*this.wavePlan.speedScale,index:1,alive:true});
-    if(++this.spawned>=this.wavePlan.count){this.spawned=0;this.wave++;this.wavePlan=createWavePlan(this.wave);this.message('INCOMING WAVE '+this.wave);this.refresh();}
-  }
-  update(_,delta) {
-    if(this.ended||this.isPaused)return; const dt=Math.min(delta/1000,.05); this.spawnTimer-=dt;
-    if(this.spawnTimer<=0){this.spawn();this.spawnTimer=this.wavePlan.spawnInterval;}
-    for(const e of [...this.enemies]){
-      const t=this.path[e.index];if(!t)continue;const dx=t[0]-e.x,dy=t[1]-e.y,d=Math.hypot(dx,dy),step=e.speed*dt;
-      if(d<=step+2){e.x=t[0];e.y=t[1];e.index++;if(e.index>=this.path.length){this.remove(e);this.lives--;this.refresh();if(this.lives<=0)this.gameOver();continue;}}
-      else{e.x+=dx/d*step;e.y+=dy/d*step;}
-      e.body.setPosition(e.x,e.y);e.core.setPosition(e.x,e.y);e.back.setPosition(e.x,e.y-21);e.bar.setPosition(e.x-15,e.y-21);
-    }
-    for(const turret of this.turrets){
-      const definition=TOWER_DEFINITIONS[turret.typeId];turret.cool-=dt;const target=selectNearestTarget(turret,this.enemies,definition,ENEMY_DEFINITIONS);if(!target)continue;
-      turret.barrel.rotation=Phaser.Math.Angle.Between(turret.x,turret.y,target.x,target.y);
-      if(turret.cool<=0){turret.cool=definition.fireRate;const shot=this.add.circle(turret.x,turret.y,4,0xf4d58f),impactX=target.x,impactY=target.y;
-        this.tweens.add({targets:shot,x:impactX,y:impactY,duration:180,onComplete:()=>{shot.destroy();if(!target.alive||this.ended||this.isPaused)return;
-          target.hp-=calculateDamage({baseDamage:definition.damage,armor:ENEMY_DEFINITIONS[target.typeId].armor});target.bar.width=Math.max(0,30*target.hp/target.maxHp);
-          if(target.hp<=0){const reward=ENEMY_DEFINITIONS[target.typeId];this.remove(target);this.score+=reward.score;this.credits+=reward.reward;this.refresh();}
-        }});
-      }
-    }
-  }
+  hitEnemy(e,t,damage,type){if(!e?.alive)return;const def=ENEMY_DEFINITIONS[e.typeId];e.hp-=calculateDamage({baseDamage:damage,armor:def.armor,resistance:def.magicResistance,damageType:type});e.bar.width=Math.max(0,30*e.hp/e.maxHp);if(e.hp<=0){this.remove(e);this.score+=def.score;this.credits+=def.reward;this.refresh();}}
   remove(e){e.alive=false;[e.body,e.core,e.back,e.bar].forEach(o=>o.destroy());this.enemies=this.enemies.filter(v=>v!==e);}
-  message(txt){this.notice.setText(txt);this.time.delayedCall(1800,()=>{if(this.notice?.active&&!this.ended&&!this.isPaused)this.notice.setText('SELECT A GOLD BUILD PAD · '+MARKSMAN.name.toUpperCase()+' COST: '+MARKSMAN.cost);});}
+  message(txt){this.notice.setText(txt);this.time.delayedCall(1800,()=>{if(this.notice?.active&&!this.ended&&!this.isPaused)this.notice.setText('SELECT A GOLD BUILD PAD TO CHOOSE A TOWER');});}
   refresh(){this.hWave?.setText('WAVE '+this.wave);this.hScore?.setText('SCORE '+this.score);this.hCredits?.setText('CREDITS '+this.credits);this.hLives?.setText('BASE INTEGRITY '+this.lives);}
   togglePause(){if(this.ended)return;if(this.isPaused){this.closePause();return;}this.openPause();}
-  openPause(){
-    if(this.isPaused)return;this.isPaused=true;this.pauseObjects=[];
-    this.time.paused=true; this.tweens.pauseAll();
-    const add=o=>{o.setDepth(50);this.pauseObjects.push(o);return o;};
-    add(this.add.rectangle(W/2,H/2,W,H,0x02080e,.78));add(this.add.rectangle(W/2,H/2,390,260,0x102638,1).setStrokeStyle(2,0xd7ad62));
-    add(this.add.text(W/2,220,'BATTLE PAUSED',{fontSize:'27px',color:'#e7c887',fontStyle:'bold'}).setOrigin(.5));
-    const resume=add(this.add.text(W/2,300,'RESUME BATTLE',{fontSize:'14px',color:'#101a20',backgroundColor:'#d7ad62',padding:{x:24,y:12},fontStyle:'bold'}).setOrigin(.5).setInteractive({useHandCursor:true}));resume.on('pointerdown',()=>this.closePause());
-    const quit=add(this.add.text(W/2,360,'RETURN TO MAIN MENU',{fontSize:'13px',color:'#edf3f6',backgroundColor:'#29465a',padding:{x:20,y:11},fontStyle:'bold'}).setOrigin(.5).setInteractive({useHandCursor:true}));quit.on('pointerdown',()=>this.scene.start('MainMenuScene'));
-  }
+  openPause(){if(this.isPaused)return;this.isPaused=true;this.clearPanel();this.pauseObjects=[];this.time.paused=true;this.tweens.pauseAll();const add=o=>{o.setDepth(50);this.pauseObjects.push(o);return o;};add(this.add.rectangle(W/2,H/2,W,H,0x02080e,.78));add(this.add.rectangle(W/2,H/2,390,260,0x102638,1).setStrokeStyle(2,0xd7ad62));add(this.add.text(W/2,220,'BATTLE PAUSED',{fontSize:'27px',color:'#e7c887',fontStyle:'bold'}).setOrigin(.5));const resume=add(this.add.text(W/2,300,'RESUME BATTLE',{fontSize:'14px',color:'#101a20',backgroundColor:'#d7ad62',padding:{x:24,y:12},fontStyle:'bold'}).setOrigin(.5).setInteractive({useHandCursor:true}));resume.on('pointerdown',()=>this.closePause());const quit=add(this.add.text(W/2,360,'RETURN TO MAIN MENU',{fontSize:'13px',color:'#edf3f6',backgroundColor:'#29465a',padding:{x:20,y:11},fontStyle:'bold'}).setOrigin(.5).setInteractive({useHandCursor:true}));quit.on('pointerdown',()=>this.scene.start('MainMenuScene'));}
   closePause(){this.isPaused=false;this.time.paused=false;this.tweens.resumeAll();this.pauseObjects?.forEach(o=>o.destroy());this.pauseObjects=[];}
-  gameOver(){
-    this.ended=true;this.add.rectangle(W/2,H/2,W,H,0x050b12,.84).setDepth(60);
-    this.add.text(W/2,210,'COMMAND BASE LOST',{fontSize:'34px',color:'#f1d9ad',fontStyle:'bold'}).setOrigin(.5).setDepth(61);
-    this.add.text(W/2,265,'FINAL SCORE '+this.score+' · WAVE '+this.wave,{fontSize:'16px',color:'#edf3fa'}).setOrigin(.5).setDepth(61);
-    const retry=this.add.text(W/2,345,'REDEPLOY ↻',{fontSize:'15px',color:'#081321',backgroundColor:'#d7ad62',padding:{x:22,y:13},fontStyle:'bold'}).setOrigin(.5).setInteractive({useHandCursor:true}).setDepth(61);retry.on('pointerdown',()=>this.scene.restart({accessMode:this.accessMode}));
-    const menu=this.add.text(W/2,405,'MAIN MENU',{fontSize:'13px',color:'#edf3fa',backgroundColor:'#29465a',padding:{x:22,y:11},fontStyle:'bold'}).setOrigin(.5).setInteractive({useHandCursor:true}).setDepth(61);menu.on('pointerdown',()=>this.scene.start('MainMenuScene'));
-  }
+  gameOver(){this.ended=true;this.add.rectangle(W/2,H/2,W,H,0x050b12,.84).setDepth(60);this.add.text(W/2,210,'COMMAND BASE LOST',{fontSize:'34px',color:'#f1d9ad',fontStyle:'bold'}).setOrigin(.5).setDepth(61);this.add.text(W/2,265,'FINAL SCORE '+this.score+' · WAVE '+this.wave,{fontSize:'16px',color:'#edf3fa'}).setOrigin(.5).setDepth(61);const retry=this.add.text(W/2,345,'REDEPLOY ↻',{fontSize:'15px',color:'#081321',backgroundColor:'#d7ad62',padding:{x:22,y:13},fontStyle:'bold'}).setOrigin(.5).setInteractive({useHandCursor:true}).setDepth(61);retry.on('pointerdown',()=>this.scene.restart({accessMode:this.accessMode}));const menu=this.add.text(W/2,405,'MAIN MENU',{fontSize:'13px',color:'#edf3fa',backgroundColor:'#29465a',padding:{x:22,y:11},fontStyle:'bold'}).setOrigin(.5).setInteractive({useHandCursor:true}).setDepth(61);menu.on('pointerdown',()=>this.scene.start('MainMenuScene'));}
 }
