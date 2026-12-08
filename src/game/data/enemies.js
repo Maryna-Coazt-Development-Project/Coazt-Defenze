@@ -1,32 +1,10 @@
-// Data-driven enemy catalogue. The basic infantry is the only active enemy
-// until specialised behaviours are implemented in Phase 4.4.
+// Active enemy catalogue for Phase 8. Enemy layers determine which towers can attack them.
 export const ENEMY_DEFINITIONS = Object.freeze({
-  infantry: Object.freeze({
-    id: 'infantry',
-    name: 'Infantry',
-    implemented: true,
-    layer: 'ground',
-    health: 2,
-    speed: 59,
-    armor: 0,
-    magicResistance: 0,
-    reward: 20,
-    score: 100
-  }),
-  scout: Object.freeze({
-    id: 'scout', name: 'Scout', implemented: false, layer: 'ground',
-    health: 1, speed: 88, armor: 0, magicResistance: 0, reward: 24, score: 120
-  }),
-  armored: Object.freeze({
-    id: 'armored', name: 'Armored Unit', implemented: false, layer: 'ground',
-    health: 5, speed: 38, armor: 1, magicResistance: 0, reward: 35, score: 180
-  }),
-  flyer: Object.freeze({
-    id: 'flyer', name: 'Flying Unit', implemented: false, layer: 'air',
-    health: 2, speed: 76, armor: 0, magicResistance: 0, reward: 30, score: 160
-  }),
-  support: Object.freeze({
-    id: 'support', name: 'Support Unit', implemented: false, layer: 'ground',
-    health: 3, speed: 44, armor: 0, magicResistance: 0, reward: 40, score: 200
-  })
+  infantry: Object.freeze({ id: 'infantry', name: 'Infantry', implemented: true, layer: 'ground', health: 4, speed: 52, armor: 0, magicResistance: 0, reward: 16, score: 100, color: 0xc85c58, shape: 'soldier' }),
+  scout: Object.freeze({ id: 'scout', name: 'Scout', implemented: true, layer: 'ground', health: 2.5, speed: 82, armor: 0, magicResistance: 0, reward: 18, score: 120, color: 0xe0b65e, shape: 'scout' }),
+  armored: Object.freeze({ id: 'armored', name: 'Armored Unit', implemented: true, layer: 'ground', health: 8, speed: 33, armor: 1, magicResistance: 0, reward: 30, score: 180, color: 0x7f91a1, shape: 'armored' }),
+  flyer: Object.freeze({ id: 'flyer', name: 'Sky Raider', implemented: true, layer: 'air', health: 3.5, speed: 70, armor: 0, magicResistance: 0, reward: 26, score: 160, color: 0x9f86ce, shape: 'flyer' }),
+  support: Object.freeze({ id: 'support', name: 'Field Medic', implemented: true, layer: 'ground', health: 5, speed: 39, armor: 0, magicResistance: 1, reward: 34, score: 210, color: 0x75ad82, shape: 'support', healRadius: 100, healAmount: 0.45 }),
+  elite: Object.freeze({ id: 'elite', name: 'Elite Vanguard', implemented: true, layer: 'ground', health: 13, speed: 31, armor: 2, magicResistance: 1, reward: 46, score: 280, color: 0xc17c5d, shape: 'elite' }),
+  boss: Object.freeze({ id: 'boss', name: 'Campaign Boss', implemented: true, layer: 'ground', health: 120, speed: 21, armor: 2, magicResistance: 1, reward: 180, score: 1500, color: 0xb66a4d, shape: 'boss' })
 });
