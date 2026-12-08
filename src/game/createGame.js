@@ -15,7 +15,9 @@ export function createGame() {
     backgroundColor: '#071522',
     render: { antialias: true, pixelArt: false, roundPixels: true },
     scale: {
-      mode: Phaser.Scale.FIT,
+      // EXPAND uses the available parent area instead of leaving FIT letterboxing.
+      // Phaser 3.90 supports this mode. It responds to orientation and viewport changes.
+      mode: Phaser.Scale.EXPAND,
       autoCenter: Phaser.Scale.CENTER_BOTH,
       width: 1000,
       height: 600
