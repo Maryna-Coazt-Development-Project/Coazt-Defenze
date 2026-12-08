@@ -4,53 +4,153 @@ export class MainMenuScene extends Phaser.Scene {
   constructor() { super('MainMenuScene'); }
 
   create() {
-    const w = 1000, h = 600;
+    const W = 1000;
+    const H = 600;
     const g = this.add.graphics();
-    g.fillGradientStyle(0x071522, 0x071522, 0x12364a, 0x0a2434, 1).fillRect(0, 0, w, h);
-    g.fillStyle(0x163e45, 1).fillPoints([
-      {x:0,y:330},{x:100,y:270},{x:210,y:300},{x:330,y:215},{x:440,y:285},
-      {x:570,y:235},{x:700,y:300},{x:830,y:220},{x:1000,y:285},{x:1000,y:600},{x:0,y:600}
-    ], true);
-    g.fillStyle(0x1a5260, .85).fillRect(0, 390, w, 210);
-    for (let i = 0; i < 4; i += 1) g.lineStyle(2, 0x4b8794, .25).lineBetween(0, 420 + i * 45, 1000, 420 + i * 45);
-    g.fillStyle(0x102b37, 1).fillRect(760, 270, 135, 140);
-    g.fillStyle(0x1d4550, 1).fillTriangle(745, 270, 827, 205, 910, 270);
-    g.fillStyle(0xd5ad68, 1).fillRect(818, 320, 20, 90);
-    g.fillStyle(0x0b1b28, 1).fillRect(800, 290, 22, 25).fillRect(855, 290, 22, 25);
-    this.add.rectangle(0, 0, w, h, 0x06111b, .24).setOrigin(0);
 
-    this.add.text(56, 54, 'MARYNA COAZT DEVELOPMENT PROJECT', { fontSize: '11px', color: '#d7ad62', fontStyle: 'bold', letterSpacing: 2 });
-    this.add.text(52, 118, 'COAZT', { fontSize: '68px', color: '#f2f5f6', fontStyle: 'bold', letterSpacing: 1 });
-    this.add.text(54, 184, 'DEFENZE', { fontSize: '68px', color: '#d7ad62', fontStyle: 'bold', letterSpacing: 1 });
-    this.add.text(59, 274, 'HOLD THE SHORE. DEFEND YOUR FRONTIER.', { fontSize: '13px', color: '#d8e3e9', fontStyle: 'bold', letterSpacing: 1 });
-    this.add.text(59, 300, 'Choose your operation and prepare your defenses.', { fontSize: '12px', color: '#b1c4cf' });
+    // Original coastal fortress artwork, drawn in Phaser so no external assets
+    // or copyrighted Kingdom Rush artwork are required.
+    g.fillGradientStyle(0x071522, 0x0b2434, 0x17495a, 0x0a2938, 1).fillRect(0, 0, W, H);
+    this.drawSky(g);
+    this.drawFarCoast(g);
+    this.drawSea(g);
+    this.drawNearCliffs(g);
+    this.drawFortress(g);
+    this.drawDefenceTower(g, 820, 350, 0xd8b477);
+    this.drawDefenceTower(g, 914, 397, 0x8ab5a0);
 
-    this.makeButton(60, 365, 250, 54, 'PLAY', true, () => this.scene.start('ModeSelectScene'));
-    this.makeButton(60, 430, 250, 48, 'REGISTERED PLAYER', false, () => this.showAccountNotice());
-    this.add.text(60, 493, 'GUEST DEPLOYMENT AVAILABLE.', { fontSize: '10px', color: '#e0bd7e', fontStyle: 'bold', letterSpacing: 1 });
-    this.add.text(60, 520, 'Accounts and cloud saves are planned for a later phase.', { fontSize: '10px', color: '#a9bbc5' });
-    this.add.text(944, 566, 'COAZT DEFENZE · PHASE 8', { fontSize: '9px', color: '#b4c5ce' }).setOrigin(1, .5);
+    // Atmospheric dark veil keeps the title legible over the illustration.
+    this.add.rectangle(0, 0, W, H, 0x04111c, .34).setOrigin(0);
+    this.add.rectangle(0, 0, 520, H, 0x061522, .45).setOrigin(0);
+
+    this.add.text(54, 38, 'MARYNA COAZT DEVELOPMENT PROJECT', {
+      fontSize: '10px', color: '#d8b477', fontStyle: 'bold', letterSpacing: 2.4
+    });
+    this.add.text(946, 43, 'INDEPENDENT GAME PROJECT', {
+      fontSize: '9px', color: '#a9c0ca', letterSpacing: 1.5
+    }).setOrigin(1, 0);
+
+    this.add.text(53, 116, 'THE FRONTIER', {
+      fontSize: '12px', color: '#e2c58f', fontStyle: 'bold', letterSpacing: 4
+    });
+    this.add.text(48, 145, 'COAZT', {
+      fontSize: '76px', color: '#f5f4ee', fontStyle: 'bold', letterSpacing: -1
+    });
+    this.add.text(51, 216, 'DEFENZE', {
+      fontSize: '76px', color: '#d9b477', fontStyle: 'bold', letterSpacing: -1
+    });
+    this.add.rectangle(58, 312, 54, 3, 0xd9b477).setOrigin(0, .5);
+    this.add.text(58, 335, 'HOLD THE SHORE. DEFEND YOUR FRONTIER.', {
+      fontSize: '12px', color: '#edf2f1', fontStyle: 'bold', letterSpacing: 1
+    });
+    this.add.text(58, 361, 'Build your defences. Command the battlefield.\nStand against the coming waves.', {
+      fontSize: '12px', color: '#b6c9d1', lineSpacing: 7
+    });
+
+    this.makeButton(60, 438, 250, 54, 'DEPLOY  →', true, () => this.scene.start('ModeSelectScene'));
+    this.add.text(60, 516, 'CAMPAIGN  ·  ENDLESS  ·  FOUR TOWER CLASSES', {
+      fontSize: '9px', color: '#c7d4d8', letterSpacing: 1.15
+    });
+    this.add.text(946, 566, 'A MARYNA COAZT DEVELOPMENT PROJECT', {
+      fontSize: '8px', color: '#a9bdc5', letterSpacing: 1
+    }).setOrigin(1, .5);
+
     this.input.keyboard?.on('keydown-ENTER', () => this.scene.start('ModeSelectScene'));
+    this.input.keyboard?.on('keydown-SPACE', () => this.scene.start('ModeSelectScene'));
+  }
+
+  drawSky(g) {
+    g.fillStyle(0xb2c4bf, .08).fillEllipse(740, 112, 280, 48);
+    g.fillStyle(0xd7c49b, .12).fillCircle(810, 150, 55);
+    for (let i = 0; i < 5; i += 1) {
+      const x = 600 + i * 85;
+      g.lineStyle(1, 0xe2d5b8, .16).lineBetween(x, 0, x - 90, 250);
+    }
+    // Small distant birds.
+    for (const [x, y] of [[690, 100], [730, 125], [770, 93], [860, 175]]) {
+      g.lineStyle(2, 0xbed0ca, .65).beginPath().moveTo(x - 7, y + 2).lineTo(x, y - 3).lineTo(x + 7, y + 2).strokePath();
+    }
+  }
+
+  drawFarCoast(g) {
+    g.fillStyle(0x173b43, 1).fillPoints([
+      {x:430,y:330},{x:505,y:275},{x:570,y:293},{x:642,y:225},{x:705,y:264},
+      {x:765,y:218},{x:830,y:270},{x:910,y:245},{x:1000,y:285},{x:1000,y:480},{x:430,y:480}
+    ], true);
+    g.fillStyle(0x28534f, .85).fillPoints([
+      {x:520,y:340},{x:600,y:295},{x:670,y:320},{x:735,y:270},{x:805,y:305},
+      {x:875,y:270},{x:950,y:320},{x:1000,y:305},{x:1000,y:470},{x:520,y:470}
+    ], true);
+  }
+
+  drawSea(g) {
+    g.fillStyle(0x164b5c, .92).fillRect(420, 390, 580, 210);
+    for (let i = 0; i < 8; i += 1) {
+      const y = 415 + i * 22;
+      g.lineStyle(2, 0x8db9b8, .17).beginPath().moveTo(440 + (i % 3) * 20, y).lineTo(985, y - 5).strokePath();
+    }
+    g.fillStyle(0x2c7180, .2).fillEllipse(740, 482, 400, 44);
+  }
+
+  drawNearCliffs(g) {
+    g.fillStyle(0x172f32, 1).fillPoints([
+      {x:455,y:600},{x:470,y:465},{x:530,y:425},{x:590,y:460},{x:640,y:420},
+      {x:700,y:465},{x:760,y:430},{x:820,y:465},{x:900,y:445},{x:1000,y:480},{x:1000,y:600}
+    ], true);
+    g.fillStyle(0x315747, .9).fillPoints([
+      {x:520,y:600},{x:555,y:490},{x:610,y:470},{x:670,y:495},{x:730,y:465},
+      {x:790,y:500},{x:860,y:475},{x:930,y:510},{x:1000,y:500},{x:1000,y:600}
+    ], true);
+    for (let i = 0; i < 11; i += 1) {
+      const x = 550 + i * 39;
+      const y = 520 + (i % 3) * 15;
+      g.fillStyle(i % 2 ? 0x254936 : 0x3c6749, .95).fillCircle(x, y, 13 + (i % 3) * 3);
+    }
+  }
+
+  drawFortress(g) {
+    // Outer wall and gatehouse.
+    g.fillStyle(0x142b35, 1).fillRoundedRect(745, 265, 188, 150, 5);
+    g.fillStyle(0x53645b, 1).fillRect(757, 279, 164, 125);
+    g.fillStyle(0x263f46, 1).fillRect(772, 294, 134, 110);
+    g.fillStyle(0x0a1a25, 1).fillRoundedRect(820, 340, 40, 64, 4);
+    g.lineStyle(3, 0xd8b477, .9).strokeRoundedRect(745, 265, 188, 150, 5);
+
+    // Towers and crenellations.
+    for (const x of [755, 882]) {
+      g.fillStyle(0x233e47, 1).fillRect(x, 224, 42, 184);
+      g.fillStyle(0x66776d, 1).fillRect(x + 6, 232, 30, 166);
+      g.fillStyle(0x1a303b, 1).fillTriangle(x - 4, 230, x + 21, 194, x + 46, 230);
+      g.fillStyle(0xd8b477, .9).fillRect(x + 19, 257, 4, 26);
+    }
+    for (let i = 0; i < 6; i += 1) g.fillStyle(0x263e46, 1).fillRect(775 + i * 23, 258, 12, 15);
+    g.fillStyle(0xd9b477, 1).fillTriangle(832, 209, 832, 164, 832, 209);
+    g.lineStyle(2, 0xd9b477, .9).lineBetween(832, 168, 832, 232);
+    g.fillStyle(0xd9b477, 1).fillTriangle(834, 170, 877, 183, 834, 194);
+    g.fillStyle(0x101f2a, 1).fillCircle(840, 372, 5);
+  }
+
+  drawDefenceTower(g, x, y, accent) {
+    g.fillStyle(0x07131c, .38).fillEllipse(x + 3, y + 18, 66, 22);
+    g.fillStyle(0x172d38, 1).fillCircle(x, y + 4, 24);
+    g.lineStyle(3, accent, .9).strokeCircle(x, y + 4, 20);
+    g.fillStyle(0x45675d, 1).fillRoundedRect(x - 14, y - 23, 28, 30, 5);
+    g.fillStyle(0x243d48, 1).fillTriangle(x - 19, y - 20, x, y - 43, x + 19, y - 20);
+    g.fillStyle(accent, .9).fillCircle(x, y - 27, 4);
+    g.lineStyle(4, 0xd6d0b7, .9).lineBetween(x + 1, y - 5, x + 24, y - 17);
   }
 
   makeButton(x, y, width, height, label, primary, callback) {
-    const fill = primary ? 0xd7ad62 : 0x102b3c;
-    const stroke = primary ? 0xf1d39a : 0x7795a4;
-    const bg = this.add.rectangle(x + width / 2, y + height / 2, width, height, fill, 1).setStrokeStyle(1, stroke).setInteractive({ useHandCursor: true });
-    this.add.text(x + width / 2, y + height / 2, label, { fontSize: '13px', color: primary ? '#101a20' : '#edf3f6', fontStyle: 'bold', letterSpacing: 1 }).setOrigin(.5);
-    bg.on('pointerover', () => bg.setAlpha(.82));
-    bg.on('pointerout', () => bg.setAlpha(1));
+    const fill = primary ? 0xd8b477 : 0x102b3c;
+    const stroke = primary ? 0xf3d9a7 : 0x7795a4;
+    const bg = this.add.rectangle(x + width / 2, y + height / 2, width, height, fill, 1)
+      .setStrokeStyle(1, stroke).setInteractive({ useHandCursor: true });
+    const text = this.add.text(x + width / 2, y + height / 2, label, {
+      fontSize: '13px', color: primary ? '#111d25' : '#edf3f6',
+      fontStyle: 'bold', letterSpacing: 1.5
+    }).setOrigin(.5);
+    bg.on('pointerover', () => { bg.setAlpha(.86); text.setScale(1.025); });
+    bg.on('pointerout', () => { bg.setAlpha(1); text.setScale(1); });
     bg.on('pointerdown', callback);
-  }
-
-  showAccountNotice() {
-    const items = [];
-    items.push(this.add.rectangle(500, 300, 1000, 600, 0x02070c, .78).setDepth(20));
-    items.push(this.add.rectangle(500, 300, 440, 220, 0x102638, 1).setStrokeStyle(2, 0xd7ad62).setDepth(21));
-    items.push(this.add.text(500, 240, 'REGISTERED ACCESS', { fontSize: '22px', color: '#e7c887', fontStyle: 'bold' }).setOrigin(.5).setDepth(22));
-    items.push(this.add.text(500, 292, 'Player accounts and cloud saving are scheduled\nfor a later phase. Guest deployment is available now.', { fontSize: '13px', color: '#d4e0e7', align: 'center', lineSpacing: 8 }).setOrigin(.5).setDepth(22));
-    const close = this.add.text(500, 365, 'CLOSE', { fontSize: '13px', color: '#101a20', backgroundColor: '#d7ad62', padding: { x: 24, y: 10 }, fontStyle: 'bold' }).setOrigin(.5).setInteractive({ useHandCursor: true }).setDepth(22);
-    items.push(close);
-    close.on('pointerdown', () => items.forEach(item => item.destroy()));
   }
 }
