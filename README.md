@@ -1,55 +1,37 @@
 # Coazt Defenze
 
-A browser-based game project by Maryna Coazt Development Project.
+A browser-based coastal defense strategy game by Maryna Coazt Development Project.
 
-## Phase 1: Foundation
-
-This phase establishes the repository, Vite build setup, Phaser dependency, responsive website shell and GitHub Pages deployment workflow.
-
-## Requirements
-
-- Node.js 20.19+ or 22.12+
-- npm
-- Git
+## Development status
+- Phase 1: Repository and website foundation.
+- Phase 2: Playable Phaser prototype — turret placement, enemy waves, credits, lives and score.
+- Phase 3: Supabase authentication and player profiles.
+- Phase 4: Secure score submission and leaderboards.
+- Phase 5: Realtime community chat and moderation.
+- Phase 6: Testing and release.
 
 ## Run locally
+Requires Node.js 20.19+ or 22.12+ and npm.
 
 ```bash
 npm install
 npm run dev
 ```
 
-Open the local URL printed by Vite.
-
 ## Build
-
 ```bash
 npm run build
 npm run preview
 ```
 
-The production website is generated in `dist/`.
-
 ## GitHub Pages
+Vite base path is `/Maryna-Defenze/`. In repository Settings → Pages, select GitHub Actions as the publishing source.
 
-The included GitHub Actions workflow builds the project and deploys `dist/` to GitHub Pages.
-
-Repository settings:
-1. Open Settings.
-2. Open Pages.
-3. Under Build and deployment, choose GitHub Actions.
-
-The Vite base path is currently `/Coazt-Defenze/`. If the repository name changes, update `vite.config.js` to match.
-
-## Planned development phases
-
-1. Repository and website foundation.
-2. Playable Phaser game.
-3. Supabase authentication and player profiles.
-4. Secure score submission and leaderboards.
-5. Realtime community chat and moderation.
-6. Testing and release.
+## Controls
+- Click or tap an empty gold build pad to deploy a turret.
+- Each turret costs 60 credits.
+- Turrets automatically target enemies in range.
+- Stop enemies before they reach the command base.
 
 ## Security
-
-Do not commit real secrets. A Supabase publishable/anon key may be used in the browser with correctly configured Row Level Security. Never expose a Supabase service-role or secret key in frontend code.
+Never expose a Supabase service-role or secret key in frontend code. Configure Row Level Security before enabling public database access.
