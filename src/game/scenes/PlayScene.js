@@ -1,49 +1,725 @@
 import Phaser from 'phaser';
 import { TOWER_DEFINITIONS, TOWER_SPECIALISATIONS } from '../data/towers.js';
 import { ENEMY_DEFINITIONS } from '../data/enemies.js';
+import { getBattlefield, CAMPAIGNS } from '../data/campaigns.js';
 import { selectNearestTarget } from '../systems/targetingSystem.js';
-import { createWavePlan } from '../systems/waveDirector.js';
+import { createWavePlan, buildSpawnQueue } from '../systems/waveDirector.js';
 import { calculateDamage } from '../systems/combatMath.js';
 import { createTowerState, canAffordTower, getUpgradeCost, upgradeTower, specialiseTower, getTowerStats, getSellRefund } from '../systems/towerSystem.js';
 
-const W=1000,H=600, IDS=Object.keys(TOWER_DEFINITIONS);
+const W = 1000;
+const H = 600;
+const TOWER_IDS = Object.keys(TOWER_DEFINITIONS);
+
 export class PlayScene extends Phaser.Scene {
-  constructor(){super('PlayScene');}
-  init(data){this.accessMode=data?.accessMode||'guest';}
-  create(){
-    this.credits=180;this.lives=15;this.score=0;this.wave=1;this.spawned=0;this.spawnTimer=1;
-    this.enemies=[];this.turrets=[];this.pads=[];this.ended=false;this.isPaused=false;this.panelObjects=[];this.wavePlan=createWavePlan(this.wave);
-    this.path=[[-25,300],[190,300],[190,170],[430,170],[430,445],[720,445],[720,300],[950,300]];
-    this.drawMap();this.makeHud();this.makePads();this.refresh();
-    this.input.keyboard?.on('keydown-ESC',this.togglePause,this);this.input.keyboard?.on('keydown-P',this.togglePause,this);
-    this.events.once('shutdown',()=>{this.input.keyboard?.off('keydown-ESC',this.togglePause,this);this.input.keyboard?.off('keydown-P',this.togglePause,this);});
+  constructor() { super('PlayScene'); }
+
+  init(data) {
+    this.accessMode = data?.accessMode || 'guest';
+    this.mode = data?.mode === 'endless' ? 'endless' : 'campaign';
+    this.campaignId = data?.campaignId || 'campaign-1';
+    this.battlefield = getBattlefield(this.mode, this.campaignId);
   }
-  drawMap(){const g=this.add.graphics();g.fillStyle(0x0a1b2a).fillRect(0,0,W,H);g.fillStyle(0x10364a).fillRect(0,76,W,450);g.fillStyle(0x1c493f).fillRect(0,0,W,76).fillRect(0,526,W,74);g.lineStyle(1,0x28556a,.3);for(let x=0;x<W;x+=50)g.lineBetween(x,76,x,526);for(let y=100;y<526;y+=50)g.lineBetween(0,y,W,y);g.lineStyle(46,0x806d4b,.95).beginPath().moveTo(...this.path[0]);this.path.slice(1).forEach(p=>g.lineTo(...p));g.strokePath();g.lineStyle(2,0xd7ad62,.4).beginPath().moveTo(...this.path[0]);this.path.slice(1).forEach(p=>g.lineTo(...p));g.strokePath();g.fillStyle(0x142d40).fillRoundedRect(884,244,92,112,9);g.lineStyle(3,0xd7ad62).strokeRoundedRect(884,244,92,112,9);g.fillStyle(0xd7ad62).fillCircle(930,280,13);g.fillStyle(0x0a1b2a).fillRect(922,298,16,35);this.add.text(930,367,'COMMAND BASE',{fontSize:'10px',color:'#f1d9ad',fontStyle:'bold'}).setOrigin(.5);this.add.text(22,555,'COASTAL DEFENSE ZONE / SECTOR 01',{fontSize:'10px',color:'#9bb4c4'});}
-  makeHud(){this.add.rectangle(W/2,28,W,56,0x07111d,.96);const s={fontSize:'13px',color:'#edf3fa',fontStyle:'bold'};this.hWave=this.add.text(22,17,'',s);this.hScore=this.add.text(220,17,'',s);this.hCredits=this.add.text(410,17,'',s);this.hLives=this.add.text(650,17,'',s);const p=this.add.rectangle(958,28,58,38,0x1b3447,1).setStrokeStyle(1,0xd7ad62).setInteractive({useHandCursor:true});this.add.text(958,28,'Ⅱ',{fontSize:'19px',color:'#f1d9ad'}).setOrigin(.5);p.on('pointerdown',()=>this.togglePause());this.notice=this.add.text(W/2,82,'SELECT A GOLD BUILD PAD TO CHOOSE A TOWER',{fontSize:'11px',color:'#f0d7aa',backgroundColor:'#0b1a28',padding:{x:10,y:7}}).setOrigin(.5,0);}
-  makePads(){[[100,155],[300,105],[350,270],[565,105],[570,350],[835,170],[835,475],[260,500]].forEach(([x,y])=>{const ring=this.add.circle(x,y,20,0x172a38).setStrokeStyle(2,0xd7ad62);const plus=this.add.text(x,y-1,'+',{fontSize:'23px',color:'#f1d9ad'}).setOrigin(.5);const zone=this.add.zone(x,y,48,48).setInteractive({useHandCursor:true});const pad={x,y,ring,plus,zone,built:false};zone.on('pointerdown',()=>this.openBuildMenu(pad));this.pads.push(pad);});}
-  clearPanel(){this.panelObjects.forEach(o=>o.destroy());this.panelObjects=[];}
-  panelText(x,y,text,style={},callback=null){const o=this.add.text(x,y,text,{fontSize:'12px',color:'#edf3fa',backgroundColor:'#183246',padding:{x:9,y:7},...style}).setOrigin(.5).setDepth(40);if(callback)o.setInteractive({useHandCursor:true}).on('pointerdown',callback);this.panelObjects.push(o);return o;}
-  openBuildMenu(pad){if(this.ended||this.isPaused||pad.built)return;this.clearPanel();this.selectedPad=pad;this.panelObjects.push(this.add.rectangle(500,300,540,300,0x071522,.97).setStrokeStyle(2,0xd7ad62).setDepth(39));this.panelText(500,178,'CHOOSE YOUR DEFENCE',{fontSize:'20px',color:'#e7c887',backgroundColor:'#102638',fontStyle:'bold'});IDS.forEach((id,i)=>{const d=TOWER_DEFINITIONS[id],x=310+(i%2)*380,y=245+Math.floor(i/2)*105,afford=canAffordTower(this.credits,id);this.panelText(x,y,`${d.name.toUpperCase()}  ·  ${d.cost} CREDITS\n${d.role}  |  DMG ${d.damage}  |  RNG ${d.range}\n${d.description}`,{fontSize:'11px',align:'center',backgroundColor:afford?'#183b4b':'#292f35',color:afford?'#edf3fa':'#87939b'},()=>this.build(pad,id));});this.panelText(500,420,'CLOSE',{backgroundColor:'#6c4931',fontStyle:'bold'},()=>this.clearPanel());}
-  build(pad,typeId){if(!pad||pad.built||this.ended||this.isPaused)return;const d=TOWER_DEFINITIONS[typeId];if(!canAffordTower(this.credits,typeId)){this.message('NOT ENOUGH CREDITS');return;}this.credits-=d.cost;pad.built=true;pad.ring.destroy();pad.plus.destroy();pad.zone.disableInteractive();const tower=createTowerState(typeId,pad.x,pad.y);tower.pad=pad;tower.cool=0;tower.objects=this.drawTower(tower);this.turrets.push(tower);this.clearPanel();this.message(`${d.name.toUpperCase()} DEPLOYED`);this.refresh();}
-  drawTower(t){const d=TOWER_DEFINITIONS[t.typeId],base=this.add.circle(t.x,t.y,16,0x1b4056).setStrokeStyle(3,d.color),core=this.add.circle(t.x,t.y,6,d.color),barrel=this.add.rectangle(t.x+9,t.y-2,25,7,0xd7ad62).setOrigin(.15,.5);const hit=this.add.zone(t.x,t.y,42,42).setInteractive({useHandCursor:true});hit.on('pointerdown',()=>this.openTowerMenu(t));return {base,core,barrel,hit};}
-  openTowerMenu(t){if(this.ended||this.isPaused)return;this.clearPanel();this.selectedTower=t;const d=TOWER_DEFINITIONS[t.typeId],stats=getTowerStats(t);this.panelObjects.push(this.add.rectangle(500,300,500,300,0x071522,.97).setStrokeStyle(2,d.color).setDepth(39));this.panelText(500,180,`${d.fullName.toUpperCase()} · LEVEL ${t.level}`,{fontSize:'19px',color:'#e7c887',backgroundColor:'#102638',fontStyle:'bold'});this.panelText(500,220,`Damage ${stats.damage.toFixed(1)}  ·  Range ${Math.round(stats.range)}  ·  Attack ${stats.fireRate.toFixed(2)}s`,{backgroundColor:'#102638'});
-    if(t.level===1){const cost=getUpgradeCost(t);this.panelText(500,285,`UPGRADE TO LEVEL 2 · ${cost} CREDITS`,{backgroundColor:this.credits>=cost?'#24513e':'#292f35'},()=>this.doUpgrade(t));}
-    if(t.level===2){const choices=TOWER_SPECIALISATIONS[t.typeId];choices.forEach((c,i)=>this.panelText(500,300+i*48,`${c.name.toUpperCase()} — ${c.description}`,{backgroundColor:'#244455',fontSize:'11px'},()=>this.doSpecialise(t,c.id)));}
-    const refund=getSellRefund(t);this.panelText(615,420,`SELL · +${refund}`,{backgroundColor:'#704033',fontStyle:'bold'},()=>this.sellTower(t));this.panelText(500,465,'CLOSE',{backgroundColor:'#334b5b'},()=>this.clearPanel());}
-  doUpgrade(t){const cost=getUpgradeCost(t);if(cost===null||this.credits<cost){this.message('NOT ENOUGH CREDITS');return;}this.credits-=cost;const next=upgradeTower(t);Object.assign(t,next);this.clearPanel();this.openTowerMenu(t);this.refresh();}
-  doSpecialise(t,id){const next=specialiseTower(t,id);if(!next)return;Object.assign(t,next);this.clearPanel();this.openTowerMenu(t);this.message(`${TOWER_SPECIALISATIONS[t.typeId].find(s=>s.id===id).name.toUpperCase()} SELECTED`);}
-  sellTower(t){this.credits+=getSellRefund(t);t.objects&&Object.values(t.objects).forEach(o=>o.destroy());if(t.defender)t.defender.destroy();this.turrets=this.turrets.filter(v=>v!==t);this.clearPanel();this.refresh();this.message('TOWER SOLD');}
-  spawn(){const def=ENEMY_DEFINITIONS[this.wavePlan.enemyTypeId],[x,y]=this.path[0],hp=Math.max(1,Math.ceil(def.health*this.wavePlan.healthScale));const body=this.add.circle(x,y,13,0xc85c58).setStrokeStyle(2,0xffb4a7),core=this.add.circle(x,y,4,0xffe3d9),back=this.add.rectangle(x,y-21,30,4,0x401f24),bar=this.add.rectangle(x-15,y-21,30,4,0xe87968).setOrigin(0,.5);this.enemies.push({typeId:def.id,x,y,body,core,back,bar,hp,maxHp:hp,speed:def.speed*this.wavePlan.speedScale,index:1,alive:true,slowTimer:0});if(++this.spawned>=this.wavePlan.count){this.spawned=0;this.wave++;this.wavePlan=createWavePlan(this.wave);this.message('INCOMING WAVE '+this.wave);this.refresh();}}
-  update(_,delta){if(this.ended||this.isPaused)return;const dt=Math.min(delta/1000,.05);this.spawnTimer-=dt;if(this.spawnTimer<=0){this.spawn();this.spawnTimer=this.wavePlan.spawnInterval;}
-    for(const e of [...this.enemies]){let blocked=false;for(const t of this.turrets.filter(v=>v.typeId==='barracks')){if(Math.hypot(e.x-t.x,e.y-t.y)<t.rangeBlock){blocked=true;t.defender.rotation=Phaser.Math.Angle.Between(t.x,t.y,e.x,e.y);if(t.cool<=0){t.cool=1.0;this.hitEnemy(e,t,getTowerStats(t).damage,'physical');}break;}}if(blocked)continue;const point=this.path[e.index];if(!point)continue;const dx=point[0]-e.x,dy=point[1]-e.y,d=Math.hypot(dx,dy),step=e.speed*(e.slowTimer>0?.55:1)*dt;e.slowTimer=Math.max(0,e.slowTimer-dt);if(d<=step+2){e.x=point[0];e.y=point[1];e.index++;if(e.index>=this.path.length){this.remove(e);this.lives--;this.refresh();if(this.lives<=0)this.gameOver();continue;}}else{e.x+=dx/d*step;e.y+=dy/d*step;}e.body.setPosition(e.x,e.y);e.core.setPosition(e.x,e.y);e.back.setPosition(e.x,e.y-21);e.bar.setPosition(e.x-15,e.y-21);}
-    for(const t of this.turrets){const d=TOWER_DEFINITIONS[t.typeId],stats=getTowerStats(t);t.cool-=dt;if(t.typeId==='barracks'){if(!t.defender){t.defender=this.add.circle(t.x+26,t.y,9,0x9ebd8e).setStrokeStyle(2,0x304c35);t.rangeBlock=stats.range*.55;}continue;}const target=selectNearestTarget(t,this.enemies,{...d,range:stats.range},ENEMY_DEFINITIONS);if(!target)continue;t.objects.barrel.rotation=Phaser.Math.Angle.Between(t.x,t.y,target.x,target.y);if(t.cool<=0){t.cool=stats.fireRate;const shot=this.add.circle(t.x,t.y, t.typeId==='artillery'?6:4,d.color);this.tweens.add({targets:shot,x:target.x,y:target.y,duration:t.typeId==='artillery'?320:180,onComplete:()=>{shot.destroy();if(!target.alive||this.ended)return;if(t.typeId==='artillery'){this.enemies.filter(e=>e.alive&&Math.hypot(e.x-target.x,e.y-target.y)<=stats.splashRadius).forEach(e=>this.hitEnemy(e,t,stats.damage,'physical'));}else{this.hitEnemy(target,t,stats.damage,d.damageType);if(stats.slow)target.slowTimer=2;}}});}}
+
+  create() {
+    this.credits = this.battlefield.baseCredits;
+    this.lives = this.battlefield.baseLives;
+    this.score = 0;
+    this.wave = 0;
+    this.wavePlan = null;
+    this.spawnQueue = [];
+    this.spawnTimer = 0;
+    this.waveActive = false;
+    this.ended = false;
+    this.isPaused = false;
+    this.enemies = [];
+    this.turrets = [];
+    this.pads = [];
+    this.panelObjects = [];
+    this.pauseObjects = [];
+    this.path = this.battlefield.path;
+
+    this.drawBattlefield();
+    this.makeHud();
+    this.makePads();
+    this.refreshHud();
+    this.setNotice(this.mode === 'campaign'
+      ? `${this.battlefield.title.toUpperCase()} · PREPARE YOUR DEFENCES`
+      : 'ENDLESS FRONTIER · SURVIVE AS LONG AS POSSIBLE');
+
+    this.input.keyboard?.on('keydown-ESC', this.togglePause, this);
+    this.input.keyboard?.on('keydown-P', this.togglePause, this);
+    this.input.keyboard?.on('keydown-SPACE', this.startWave, this);
+    this.events.once('shutdown', () => {
+      this.input.keyboard?.off('keydown-ESC', this.togglePause, this);
+      this.input.keyboard?.off('keydown-P', this.togglePause, this);
+      this.input.keyboard?.off('keydown-SPACE', this.startWave, this);
+    });
   }
-  hitEnemy(e,t,damage,type){if(!e?.alive)return;const def=ENEMY_DEFINITIONS[e.typeId];e.hp-=calculateDamage({baseDamage:damage,armor:def.armor,resistance:def.magicResistance,damageType:type});e.bar.width=Math.max(0,30*e.hp/e.maxHp);if(e.hp<=0){this.remove(e);this.score+=def.score;this.credits+=def.reward;this.refresh();}}
-  remove(e){e.alive=false;[e.body,e.core,e.back,e.bar].forEach(o=>o.destroy());this.enemies=this.enemies.filter(v=>v!==e);}
-  message(txt){this.notice.setText(txt);this.time.delayedCall(1800,()=>{if(this.notice?.active&&!this.ended&&!this.isPaused)this.notice.setText('SELECT A GOLD BUILD PAD TO CHOOSE A TOWER');});}
-  refresh(){this.hWave?.setText('WAVE '+this.wave);this.hScore?.setText('SCORE '+this.score);this.hCredits?.setText('CREDITS '+this.credits);this.hLives?.setText('BASE INTEGRITY '+this.lives);}
-  togglePause(){if(this.ended)return;if(this.isPaused){this.closePause();return;}this.openPause();}
-  openPause(){if(this.isPaused)return;this.isPaused=true;this.clearPanel();this.pauseObjects=[];this.time.paused=true;this.tweens.pauseAll();const add=o=>{o.setDepth(50);this.pauseObjects.push(o);return o;};add(this.add.rectangle(W/2,H/2,W,H,0x02080e,.78));add(this.add.rectangle(W/2,H/2,390,260,0x102638,1).setStrokeStyle(2,0xd7ad62));add(this.add.text(W/2,220,'BATTLE PAUSED',{fontSize:'27px',color:'#e7c887',fontStyle:'bold'}).setOrigin(.5));const resume=add(this.add.text(W/2,300,'RESUME BATTLE',{fontSize:'14px',color:'#101a20',backgroundColor:'#d7ad62',padding:{x:24,y:12},fontStyle:'bold'}).setOrigin(.5).setInteractive({useHandCursor:true}));resume.on('pointerdown',()=>this.closePause());const quit=add(this.add.text(W/2,360,'RETURN TO MAIN MENU',{fontSize:'13px',color:'#edf3f6',backgroundColor:'#29465a',padding:{x:20,y:11},fontStyle:'bold'}).setOrigin(.5).setInteractive({useHandCursor:true}));quit.on('pointerdown',()=>this.scene.start('MainMenuScene'));}
-  closePause(){this.isPaused=false;this.time.paused=false;this.tweens.resumeAll();this.pauseObjects?.forEach(o=>o.destroy());this.pauseObjects=[];}
-  gameOver(){this.ended=true;this.add.rectangle(W/2,H/2,W,H,0x050b12,.84).setDepth(60);this.add.text(W/2,210,'COMMAND BASE LOST',{fontSize:'34px',color:'#f1d9ad',fontStyle:'bold'}).setOrigin(.5).setDepth(61);this.add.text(W/2,265,'FINAL SCORE '+this.score+' · WAVE '+this.wave,{fontSize:'16px',color:'#edf3fa'}).setOrigin(.5).setDepth(61);const retry=this.add.text(W/2,345,'REDEPLOY ↻',{fontSize:'15px',color:'#081321',backgroundColor:'#d7ad62',padding:{x:22,y:13},fontStyle:'bold'}).setOrigin(.5).setInteractive({useHandCursor:true}).setDepth(61);retry.on('pointerdown',()=>this.scene.restart({accessMode:this.accessMode}));const menu=this.add.text(W/2,405,'MAIN MENU',{fontSize:'13px',color:'#edf3fa',backgroundColor:'#29465a',padding:{x:22,y:11},fontStyle:'bold'}).setOrigin(.5).setInteractive({useHandCursor:true}).setDepth(61);menu.on('pointerdown',()=>this.scene.start('MainMenuScene'));}
+
+  drawBattlefield() {
+    const p = this.battlefield.palette;
+    const g = this.add.graphics().setDepth(0);
+    g.fillGradientStyle(p.ground, p.ground, p.groundAlt, p.hill, 1).fillRect(0, 62, W, H - 62);
+    g.fillStyle(p.hill, .34).fillPoints([
+      {x:0,y:115},{x:115,y:80},{x:235,y:125},{x:370,y:75},{x:515,y:120},
+      {x:655,y:77},{x:795,y:120},{x:915,y:75},{x:1000,y:105},{x:1000,y:535},{x:0,y:535}
+    ], true);
+    g.lineStyle(1, 0xdce7e9, .055);
+    for (let x = 0; x <= W; x += 50) g.lineBetween(x, 65, x, 535);
+    for (let y = 70; y <= 535; y += 50) g.lineBetween(0, y, W, y);
+
+    if (this.battlefield.waterLine) {
+      g.lineStyle(46, p.water, .78).beginPath();
+      this.battlefield.waterLine.forEach((point, index) => index === 0 ? g.moveTo(point[0], point[1]) : g.lineTo(point[0], point[1]));
+      g.strokePath();
+      g.lineStyle(2, 0xb5e4e8, .24).beginPath();
+      this.battlefield.waterLine.forEach((point, index) => index === 0 ? g.moveTo(point[0], point[1] - 6) : g.lineTo(point[0], point[1] - 6));
+      g.strokePath();
+    }
+
+    this.drawScenery(g);
+    g.lineStyle(50, p.roadEdge, 1).beginPath();
+    this.path.forEach((point, index) => index === 0 ? g.moveTo(point[0], point[1]) : g.lineTo(point[0], point[1]));
+    g.strokePath();
+    g.lineStyle(42, p.road, 1).beginPath();
+    this.path.forEach((point, index) => index === 0 ? g.moveTo(point[0], point[1]) : g.lineTo(point[0], point[1]));
+    g.strokePath();
+    g.lineStyle(2, p.center, .56).beginPath();
+    this.path.forEach((point, index) => index === 0 ? g.moveTo(point[0], point[1]) : g.lineTo(point[0], point[1]));
+    g.strokePath();
+
+    g.fillStyle(0xd7ad62, 1).fillCircle(this.path[0][0] + 22, this.path[0][1], 13);
+    g.fillStyle(0x172630, 1).fillCircle(this.path[0][0] + 22, this.path[0][1], 6);
+    this.drawCommandBase(g);
+    this.add.text(20, 565, `${this.battlefield.title.toUpperCase()}  /  ${this.battlefield.biome.toUpperCase()}`, {
+      fontSize: '9px', color: '#d1e0e5', fontStyle: 'bold', letterSpacing: 1
+    }).setDepth(3);
+    this.add.text(980, 565, this.mode === 'endless' ? 'ENDLESS OPERATION' : `CAMPAIGN 0${this.battlefield.number}`, {
+      fontSize: '9px', color: '#d7ad62', fontStyle: 'bold', letterSpacing: 1
+    }).setOrigin(1, 0).setDepth(3);
+  }
+
+  drawScenery(g) {
+    for (const item of this.battlefield.scenery || []) {
+      const [type, x, y, scale = 1] = item;
+      if (type === 'tree' || type === 'palm') {
+        g.fillStyle(0x352f27, 1).fillRect(x - 4 * scale, y, 8 * scale, 24 * scale);
+        if (type === 'palm') {
+          g.lineStyle(5 * scale, 0x5f8f64, 1).lineBetween(x, y + 3 * scale, x - 18 * scale, y - 14 * scale).lineBetween(x, y + 3 * scale, x + 20 * scale, y - 16 * scale).lineBetween(x, y + 3 * scale, x - 2 * scale, y - 24 * scale).lineBetween(x, y + 3 * scale, x + 8 * scale, y - 25 * scale);
+        } else {
+          g.fillStyle(0x183f32, 1).fillCircle(x, y - 10 * scale, 17 * scale);
+          g.fillStyle(0x2e6747, 1).fillCircle(x - 8 * scale, y - 18 * scale, 11 * scale);
+          g.fillStyle(0x447d54, .9).fillCircle(x + 8 * scale, y - 16 * scale, 10 * scale);
+        }
+      } else if (type === 'rock') {
+        g.fillStyle(0x172a30, .35).fillEllipse(x + 2, y + 8, 38 * scale, 14 * scale);
+        g.fillStyle(0x62716d, 1).fillPoints([{x:x-16*scale,y:y+4*scale},{x:x-12*scale,y:y-11*scale},{x:x+2*scale,y:y-20*scale},{x:x+16*scale,y:y-5*scale},{x:x+20*scale,y:y+7*scale}], true);
+        g.lineStyle(1, 0xb1b9ab, .45).lineBetween(x - 8 * scale, y - 6 * scale, x + 3 * scale, y - 14 * scale);
+      } else if (type === 'crystal') {
+        g.fillStyle(0x377f9c, .9).fillPoints([{x:x,y:y-27*scale},{x:x+12*scale,y:y+6*scale},{x:x,y:y+15*scale},{x:x-10*scale,y:y+5*scale}], true);
+        g.fillStyle(0x9adce5, .8).fillPoints([{x:x,y:y-27*scale},{x:x+2*scale,y:y+2*scale},{x:x-10*scale,y:y+5*scale}], true);
+      } else if (type === 'ruin') {
+        g.fillStyle(0x455152, 1).fillRect(x - 19 * scale, y - 20 * scale, 10 * scale, 42 * scale);
+        g.fillStyle(0x69736c, 1).fillRect(x + 9 * scale, y - 20 * scale, 10 * scale, 42 * scale);
+        g.fillStyle(0x8a8b78, 1).fillRect(x - 24 * scale, y - 25 * scale, 48 * scale, 8 * scale);
+        g.fillStyle(0x1c3036, 1).fillRect(x - 7 * scale, y - 14 * scale, 14 * scale, 36 * scale);
+      }
+    }
+  }
+
+  drawCommandBase(g) {
+    const [x, y] = this.path[this.path.length - 1];
+    g.fillStyle(0x101f2a, 1).fillRoundedRect(x - 47, y - 48, 88, 94, 8);
+    g.fillStyle(0x294757, 1).fillRect(x - 35, y - 38, 64, 76);
+    g.lineStyle(3, this.battlefield.palette.accent, 1).strokeRoundedRect(x - 47, y - 48, 88, 94, 8);
+    g.fillStyle(0xd7ad62, 1).fillTriangle(x - 44, y - 38, x - 3, y - 70, x + 37, y - 38);
+    g.fillStyle(0x0b1a25, 1).fillRect(x - 11, y + 3, 22, 35);
+    g.fillStyle(0xe2c27f, 1).fillCircle(x - 3, y - 17, 8);
+    this.add.text(x - 3, y + 54, 'COMMAND BASE', { fontSize: '9px', color: '#f1d9ad', fontStyle: 'bold' }).setOrigin(.5).setDepth(4);
+  }
+
+  makeHud() {
+    this.add.rectangle(W / 2, 30, W, 60, 0x07111d, .97).setDepth(30);
+    this.hTitle = this.add.text(18, 10, this.mode === 'endless' ? 'ENDLESS DEFENCE' : this.battlefield.title.toUpperCase(), { fontSize: '12px', color: '#e7c887', fontStyle: 'bold' }).setDepth(31);
+    this.hWave = this.add.text(300, 17, 'WAVE 0', { fontSize: '13px', color: '#edf3fa', fontStyle: 'bold' }).setDepth(31);
+    this.hScore = this.add.text(420, 17, 'SCORE 0', { fontSize: '12px', color: '#c7d6df', fontStyle: 'bold' }).setDepth(31);
+    this.hCredits = this.add.text(545, 17, `GOLD ${this.credits}`, { fontSize: '12px', color: '#e7c887', fontStyle: 'bold' }).setDepth(31);
+    this.hLives = this.add.text(665, 17, `BASE ${this.lives}`, { fontSize: '12px', color: '#e69b91', fontStyle: 'bold' }).setDepth(31);
+
+    this.waveButton = this.add.rectangle(842, 30, 132, 40, 0xd7ad62).setStrokeStyle(1, 0xf1d39a).setInteractive({ useHandCursor: true }).setDepth(32);
+    this.waveButtonText = this.add.text(842, 30, 'START WAVE 1', { fontSize: '10px', color: '#101a20', fontStyle: 'bold' }).setOrigin(.5).setDepth(33);
+    this.waveButton.on('pointerdown', () => this.startWave());
+    const pause = this.add.rectangle(957, 30, 76, 40, 0x1b3447).setStrokeStyle(1, 0x7995a5).setInteractive({ useHandCursor: true }).setDepth(32);
+    this.add.text(957, 30, 'PAUSE', { fontSize: '10px', color: '#edf3f6', fontStyle: 'bold' }).setOrigin(.5).setDepth(33);
+    pause.on('pointerdown', () => this.togglePause());
+
+    this.notice = this.add.text(W / 2, 75, '', { fontSize: '11px', color: '#f0d7aa', backgroundColor: '#0b1a28', padding: { x: 12, y: 7 }, fontStyle: 'bold', letterSpacing: 1 }).setOrigin(.5, 0).setDepth(30);
+  }
+
+  makePads() {
+    this.battlefield.pads.forEach(([x, y]) => {
+      const pad = { x, y, built: false, ring: null, core: null, plus: null, zone: null };
+      this.createPadVisual(pad);
+      this.pads.push(pad);
+    });
+  }
+
+  createPadVisual(pad) {
+    pad.ring = this.add.circle(pad.x, pad.y, 20, 0x102b34, .92).setStrokeStyle(2, this.battlefield.palette.accent).setDepth(6);
+    pad.core = this.add.circle(pad.x, pad.y, 12, 0x1b3e42, 1).setStrokeStyle(1, 0xb3a071).setDepth(7);
+    pad.plus = this.add.text(pad.x, pad.y - 1, '+', { fontSize: '22px', color: '#f1d9ad', fontStyle: 'bold' }).setOrigin(.5).setDepth(8);
+    pad.zone = this.add.zone(pad.x, pad.y, 50, 50).setInteractive({ useHandCursor: true }).setDepth(12);
+    pad.zone.on('pointerdown', () => this.openBuildMenu(pad));
+  }
+
+  clearPanel() {
+    this.panelObjects.forEach(object => object?.destroy());
+    this.panelObjects = [];
+  }
+
+  panelObject(object) {
+    object.setDepth(50);
+    this.panelObjects.push(object);
+    return object;
+  }
+
+  panelText(x, y, text, style = {}) {
+    return this.panelObject(this.add.text(x, y, text, {
+      fontSize: '12px', color: '#edf3fa', backgroundColor: '#183246', padding: { x: 9, y: 7 },
+      align: 'center', ...style
+    }).setOrigin(.5));
+  }
+
+  panelButton(x, y, width, height, label, callback, color = 0x25465a, textColor = '#edf3fa') {
+    const button = this.panelObject(this.add.rectangle(x, y, width, height, color).setStrokeStyle(1, 0x8ca9b6).setInteractive({ useHandCursor: true }));
+    this.panelText(x, y, label, { fontSize: '11px', color: textColor, backgroundColor: 'rgba(0,0,0,0)', fontStyle: 'bold' });
+    button.on('pointerdown', callback);
+    return button;
+  }
+
+  panelBox(width = 570, height = 300, y = 300) {
+    this.panelObject(this.add.rectangle(W / 2, y, width, height, 0x071522, .98).setStrokeStyle(2, 0xd7ad62));
+  }
+
+  openBuildMenu(pad) {
+    if (this.ended || this.isPaused || this.waveActive || pad.built) return;
+    this.clearPanel();
+    this.panelBox(600, 310, 300);
+    this.panelText(500, 174, 'SELECT A DEFENCE TOWER', { fontSize: '18px', color: '#e7c887', backgroundColor: '#102638', fontStyle: 'bold' });
+    TOWER_IDS.forEach((id, index) => {
+      const definition = TOWER_DEFINITIONS[id];
+      const x = index % 2 === 0 ? 350 : 650;
+      const y = index < 2 ? 250 : 355;
+      const canBuy = canAffordTower(this.credits, id);
+      this.panelButton(x, y, 260, 82,
+        `${definition.name.toUpperCase()}  ·  ${definition.cost} GOLD\n${definition.role}\nDMG ${definition.damage}  ·  RANGE ${definition.range}`,
+        () => this.buildTower(pad, id), canBuy ? 0x1c4050 : 0x303941, canBuy ? '#edf3fa' : '#8f9ba2');
+    });
+    this.panelButton(500, 435, 140, 34, 'CLOSE', () => this.clearPanel(), 0x5a4034);
+  }
+
+  buildTower(pad, typeId) {
+    if (!pad || pad.built || this.ended || this.isPaused || this.waveActive) return;
+    const definition = TOWER_DEFINITIONS[typeId];
+    if (!canAffordTower(this.credits, typeId)) {
+      this.setNotice('NOT ENOUGH GOLD');
+      return;
+    }
+    this.credits -= definition.cost;
+    pad.built = true;
+    [pad.ring, pad.core, pad.plus, pad.zone].forEach(object => object?.destroy());
+    const tower = createTowerState(typeId, pad.x, pad.y);
+    tower.pad = pad;
+    tower.cool = 0;
+    tower.blockedEnemy = null;
+    tower.visual = this.drawTower(tower);
+    this.turrets.push(tower);
+    this.clearPanel();
+    this.setNotice(`${definition.name.toUpperCase()} DEPLOYED`);
+    this.refreshHud();
+  }
+
+  drawTower(tower) {
+    const definition = TOWER_DEFINITIONS[tower.typeId];
+    const color = definition.color;
+    const container = this.add.container(tower.x, tower.y).setDepth(12);
+    const shadow = this.add.ellipse(1, 13, 43, 17, 0x000000, .32);
+    const platform = this.add.circle(0, 5, 19, 0x152b38).setStrokeStyle(3, 0xd3b778);
+    const body = this.add.rectangle(0, -2, 22, 24, color).setStrokeStyle(2, 0x15212a);
+    const roof = this.add.graphics();
+    const detail = this.add.graphics();
+    if (tower.typeId === 'marksman') {
+      roof.fillStyle(0x315e50, 1).fillTriangle(-15, -12, 0, -29, 15, -12);
+      detail.lineStyle(2, 0xd9e2cf, .8).lineBetween(-7, -1, 7, -1).lineBetween(0, -9, 0, 7);
+    } else if (tower.typeId === 'artillery') {
+      roof.fillStyle(0x6d5140, 1).fillRoundedRect(-15, -13, 30, 9, 3);
+      detail.lineStyle(2, 0xf2c08b, .9).strokeCircle(0, -1, 7);
+      detail.fillStyle(0x3b3029, 1).fillCircle(0, -1, 3);
+    } else if (tower.typeId === 'arcane') {
+      roof.fillStyle(0x51447c, 1).fillTriangle(-16, -13, 0, -33, 16, -13);
+      detail.fillStyle(0xc7b8ff, .95).fillPoints([{x:0,y:-23},{x:8,y:-5},{x:0,y:5},{x:-8,y:-5}], true);
+      detail.lineStyle(2, 0xd6ccff, .75).strokeCircle(0, -5, 14);
+    } else {
+      roof.fillStyle(0x456d4c, 1).fillTriangle(-16, -13, 0, -30, 16, -13);
+      detail.fillStyle(0xe3c27c, 1).fillRect(8, -27, 3, 18);
+      detail.fillStyle(0xa74e43, 1).fillTriangle(11, -26, 25, -22, 11, -16);
+      detail.fillStyle(0xe4d3a8, 1).fillRect(-4, -7, 8, 13);
+    }
+    const barrel = this.add.rectangle(8, -7, tower.typeId === 'artillery' ? 26 : 21, tower.typeId === 'artillery' ? 9 : 6, 0xe1d2ad).setOrigin(.12, .5).setStrokeStyle(1, 0x30353a);
+    container.add([shadow, platform, body, roof, detail, barrel]);
+    if (tower.typeId === 'barracks') {
+      const soldier = this.add.container(24, 2);
+      soldier.add([this.add.circle(0, 1, 7, 0x9bc18a).setStrokeStyle(1, 0x283d33), this.add.circle(0, -5, 4, 0xe6c98d), this.add.rectangle(5, 3, 9, 3, 0xd3c69d)]);
+      container.add(soldier);
+    }
+    if (tower.level >= 2) {
+      container.add(this.add.circle(0, -25, 3, 0xf3d58c));
+      container.add(this.add.circle(-10, 11, 2, 0xf3d58c));
+      container.add(this.add.circle(10, 11, 2, 0xf3d58c));
+    }
+    if (tower.specialisation) {
+      container.add(this.add.star(0, -34, 4, 3, 7, 0xf4d58c));
+    }
+    const hitZone = this.add.zone(tower.x, tower.y, 48, 48).setInteractive({ useHandCursor: true }).setDepth(25);
+    hitZone.on('pointerdown', () => this.openTowerMenu(tower));
+    return { container, barrel, hitZone };
+  }
+
+  refreshTowerVisual(tower) {
+    tower.visual?.container?.destroy();
+    tower.visual?.hitZone?.destroy();
+    tower.visual = this.drawTower(tower);
+  }
+
+  openTowerMenu(tower) {
+    if (this.ended || this.isPaused || this.waveActive) return;
+    this.clearPanel();
+    const definition = TOWER_DEFINITIONS[tower.typeId];
+    const stats = getTowerStats(tower);
+    const rangeCircle = this.add.circle(tower.x, tower.y, stats.range, 0xd7ad62, .055).setStrokeStyle(1, definition.color, .72).setDepth(5);
+    this.panelObjects.push(rangeCircle);
+    this.panelBox(560, 330, 300);
+    this.panelText(500, 167, `${definition.fullName.toUpperCase()}  ·  LEVEL ${tower.level}`, { fontSize: '17px', color: '#e7c887', backgroundColor: '#102638', fontStyle: 'bold' });
+    this.panelText(500, 207, `DAMAGE ${stats.damage.toFixed(1)}   RANGE ${Math.round(stats.range)}   ATTACK ${stats.fireRate.toFixed(2)}s`, { fontSize: '11px', backgroundColor: '#102638' });
+    if (tower.level === 1) {
+      const cost = getUpgradeCost(tower);
+      this.panelButton(500, 275, 300, 44, `UPGRADE TO LEVEL 2  ·  ${cost} GOLD`, () => this.upgrade(tower), this.credits >= cost ? 0x24513e : 0x303941, this.credits >= cost ? '#edf3fa' : '#9aa4aa');
+    } else if (tower.level === 2) {
+      const choices = TOWER_SPECIALISATIONS[tower.typeId] || [];
+      choices.forEach((choice, index) => this.panelButton(500, 265 + index * 60, 380, 48,
+        `${choice.name.toUpperCase()}\n${choice.description}`, () => this.specialise(tower, choice.id), 0x244455));
+    } else {
+      this.panelText(500, 277, `SPECIALISATION: ${(tower.specialisation || '').toUpperCase()}`, { color: '#e7c887', backgroundColor: '#102638' });
+    }
+    const sellY = tower.level === 2 ? 405 : 385;
+    this.panelButton(500, sellY, 180, 38, `SELL  ·  +${getSellRefund(tower)} GOLD`, () => this.sellTower(tower), 0x704033);
+    this.panelButton(500, 445, 110, 30, 'CLOSE', () => this.clearPanel(), 0x334b5b);
+  }
+
+  upgrade(tower) {
+    const cost = getUpgradeCost(tower);
+    if (cost === null || this.credits < cost) {
+      this.setNotice('NOT ENOUGH GOLD TO UPGRADE');
+      return;
+    }
+    this.credits -= cost;
+    Object.assign(tower, upgradeTower(tower));
+    this.clearPanel();
+    this.refreshTowerVisual(tower);
+    this.openTowerMenu(tower);
+    this.refreshHud();
+  }
+
+  specialise(tower, specialisationId) {
+    const next = specialiseTower(tower, specialisationId);
+    if (!next) return;
+    Object.assign(tower, next);
+    this.clearPanel();
+    this.refreshTowerVisual(tower);
+    this.openTowerMenu(tower);
+    this.setNotice(`${TOWER_SPECIALISATIONS[tower.typeId].find(choice => choice.id === specialisationId).name.toUpperCase()} SELECTED`);
+  }
+
+  sellTower(tower) {
+    this.credits += getSellRefund(tower);
+    tower.visual?.container?.destroy();
+    tower.visual?.hitZone?.destroy();
+    if (tower.blockedEnemy?.blockedBy === tower) tower.blockedEnemy.blockedBy = null;
+    tower.pad.built = false;
+    this.createPadVisual(tower.pad);
+    this.turrets = this.turrets.filter(item => item !== tower);
+    this.clearPanel();
+    this.refreshHud();
+    this.setNotice('TOWER SOLD · REFUND ADDED');
+  }
+
+  startWave() {
+    if (this.ended || this.isPaused || this.waveActive) return;
+    if (this.mode === 'campaign' && this.wave >= this.battlefield.waves) return;
+    this.clearPanel();
+    this.wave += 1;
+    this.wavePlan = createWavePlan(this.wave, this.mode, this.campaignId);
+    this.spawnQueue = buildSpawnQueue(this.wavePlan);
+    this.spawnTimer = .55;
+    this.waveActive = true;
+    this.waveButtonText.setText('WAVE ACTIVE');
+    this.waveButton.setFillStyle(0x344554);
+    this.setNotice(`${this.wavePlan.eventLabel}  ·  ${this.wavePlan.count} HOSTILES INBOUND`);
+    this.refreshHud();
+  }
+
+  spawnEnemy(typeId, position = null, summoned = false) {
+    const baseDefinition = ENEMY_DEFINITIONS[typeId] || ENEMY_DEFINITIONS.infantry;
+    const isBoss = typeId === 'boss';
+    const definition = isBoss ? { ...baseDefinition, ...this.battlefield.boss, name: this.battlefield.boss.name, layer: 'ground' } : baseDefinition;
+    const [startX, startY] = this.path[0];
+    const x = position?.x ?? startX;
+    const y = position?.y ?? startY;
+    const scale = this.wavePlan?.healthScale || 1;
+    const healthScale = isBoss ? scale * 1.65 : scale;
+    const hp = Math.max(1, Math.ceil(definition.health * healthScale));
+    const enemy = {
+      typeId, definition, x, y,
+      hp, maxHp: hp,
+      speed: definition.speed * (this.wavePlan?.speedScale || 1),
+      pathIndex: position?.pathIndex ?? 1,
+      alive: true,
+      isBoss,
+      summoned,
+      bossAbilityTimer: 6,
+      supportTimer: 1.4,
+      slowTimer: 0,
+      speedBoostTimer: 0,
+      armorBoostTimer: 0,
+      blockedBy: null,
+      visual: null
+    };
+    enemy.visual = this.drawEnemy(enemy);
+    this.enemies.push(enemy);
+    return enemy;
+  }
+
+  drawEnemy(enemy) {
+    const isBoss = enemy.isBoss;
+    const radius = isBoss ? 24 : enemy.typeId === 'elite' ? 16 : 11;
+    const container = this.add.container(0, 0).setDepth(enemy.definition.layer === 'air' ? 24 : 18);
+    const shadow = this.add.ellipse(0, 13, radius * 2.3, radius * .85, 0x000000, .28);
+    const color = enemy.definition.color || 0xc85c58;
+    const body = this.add.circle(0, 0, radius, color).setStrokeStyle(isBoss ? 3 : 2, isBoss ? 0xf0d394 : 0x263440);
+    const detail = this.add.graphics();
+    if (enemy.typeId === 'scout') {
+      detail.fillStyle(0x3a3030, 1).fillTriangle(-6, 5, 0, -8, 7, 5);
+    } else if (enemy.typeId === 'armored' || enemy.typeId === 'elite' || isBoss) {
+      detail.lineStyle(isBoss ? 3 : 2, 0xe7d5b1, .85).strokeCircle(0, 0, radius - 4);
+      detail.fillStyle(0x293642, .8).fillRect(-4, -2, 8, 4);
+      if (isBoss) {
+        detail.fillStyle(0xe2c27f, 1).fillTriangle(-16, -radius + 8, -9, -radius - 8, -2, -radius + 8);
+        detail.fillStyle(0xe2c27f, 1).fillTriangle(2, -radius + 8, 9, -radius - 8, 16, -radius + 8);
+      }
+    } else if (enemy.typeId === 'flyer') {
+      detail.lineStyle(3, 0xd6c7f3, .9).lineBetween(-18, 0, -7, -4).lineBetween(18, 0, 7, -4);
+      detail.fillStyle(0xe6def8, 1).fillTriangle(-5, 7, 0, -10, 6, 7);
+    } else if (enemy.typeId === 'support') {
+      detail.lineStyle(3, 0xe2f1d9, 1).lineBetween(-7, 0, 7, 0).lineBetween(0, -7, 0, 7);
+    } else {
+      detail.fillStyle(0xe8d8bd, 1).fillCircle(0, -3, 3);
+      detail.fillStyle(0x293642, .8).fillRect(-5, 5, 10, 3);
+    }
+    container.add([shadow, body, detail]);
+    const barWidth = isBoss ? 68 : 34;
+    const barY = isBoss ? -radius - 14 : -radius - 10;
+    const barBack = this.add.rectangle(enemy.x, enemy.y + (enemy.definition.layer === 'air' ? -24 : 0) + barY, barWidth, isBoss ? 7 : 5, 0x351f25).setDepth(27);
+    const bar = this.add.rectangle(enemy.x - barWidth / 2, enemy.y + (enemy.definition.layer === 'air' ? -24 : 0) + barY, barWidth, isBoss ? 7 : 5, isBoss ? 0xf0c66d : 0xe87968).setOrigin(0, .5).setDepth(28);
+    const label = isBoss ? this.add.text(enemy.x, enemy.y - radius - 28, enemy.definition.name.toUpperCase(), { fontSize: '8px', color: '#f3d69b', fontStyle: 'bold' }).setOrigin(.5).setDepth(29) : null;
+    const visual = { container, barBack, bar, label, barWidth, barY };
+    this.positionEnemyVisual(enemy, visual);
+    return visual;
+  }
+
+  positionEnemyVisual(enemy, visual) {
+    const offsetY = enemy.definition.layer === 'air' ? -28 : 0;
+    visual.container.setPosition(enemy.x, enemy.y + offsetY);
+    visual.barBack.setPosition(enemy.x, enemy.y + offsetY + visual.barY);
+    visual.bar.setPosition(enemy.x - visual.barWidth / 2, enemy.y + offsetY + visual.barY);
+    visual.bar.width = Math.max(0, visual.barWidth * enemy.hp / enemy.maxHp);
+    if (visual.label) visual.label.setPosition(enemy.x, enemy.y - 53);
+  }
+
+  update(delta) {
+    if (this.ended || this.isPaused) return;
+    const dt = Math.min(delta / 1000, .05);
+    this.updateSpawning(dt);
+    this.updateEnemies(dt);
+    if (this.ended) return;
+    this.updateTowers(dt);
+    if (this.waveActive && this.spawnQueue.length === 0 && this.enemies.length === 0) this.completeWave();
+  }
+
+  updateSpawning(dt) {
+    if (!this.waveActive || this.spawnQueue.length === 0) return;
+    this.spawnTimer -= dt;
+    if (this.spawnTimer > 0) return;
+    const next = this.spawnQueue.shift();
+    this.spawnEnemy(next.typeId);
+    this.spawnTimer = this.wavePlan.spawnInterval;
+    if (this.spawnQueue.length === 0) this.setNotice('ALL ENEMIES DEPLOYED · ELIMINATE THE REMAINING HOSTILES');
+  }
+
+  updateEnemies(dt) {
+    for (const enemy of [...this.enemies]) {
+      if (!enemy.alive) continue;
+      this.updateEnemyAbilities(enemy, dt);
+      if (enemy.blockedBy && enemy.blockedBy.blockedEnemy === enemy) continue;
+      if (enemy.blockedBy) enemy.blockedBy = null;
+
+      let distanceLeft = enemy.speed * (enemy.slowTimer > 0 ? .58 : 1) * (enemy.speedBoostTimer > 0 ? 1.35 : 1) * dt;
+      enemy.slowTimer = Math.max(0, enemy.slowTimer - dt);
+      enemy.speedBoostTimer = Math.max(0, enemy.speedBoostTimer - dt);
+      enemy.armorBoostTimer = Math.max(0, enemy.armorBoostTimer - dt);
+      while (distanceLeft > 0 && enemy.pathIndex < this.path.length) {
+        const point = this.path[enemy.pathIndex];
+        const dx = point[0] - enemy.x;
+        const dy = point[1] - enemy.y;
+        const distance = Math.hypot(dx, dy);
+        if (distance <= distanceLeft + .5) {
+          enemy.x = point[0];
+          enemy.y = point[1];
+          distanceLeft -= distance;
+          enemy.pathIndex += 1;
+        } else {
+          enemy.x += dx / distance * distanceLeft;
+          enemy.y += dy / distance * distanceLeft;
+          distanceLeft = 0;
+        }
+      }
+      if (enemy.pathIndex >= this.path.length) {
+        this.removeEnemy(enemy);
+        this.lives = Math.max(0, this.lives - (enemy.isBoss ? 4 : 1));
+        this.refreshHud();
+        if (this.lives <= 0) this.showDefeat();
+        continue;
+      }
+      this.positionEnemyVisual(enemy, enemy.visual);
+    }
+  }
+
+  updateEnemyAbilities(enemy, dt) {
+    if (enemy.typeId === 'support') {
+      enemy.supportTimer -= dt;
+      if (enemy.supportTimer <= 0) {
+        enemy.supportTimer = 1.4;
+        this.enemies.forEach(ally => {
+          if (ally !== enemy && ally.alive && Math.hypot(ally.x - enemy.x, ally.y - enemy.y) <= enemy.definition.healRadius) {
+            ally.hp = Math.min(ally.maxHp, ally.hp + enemy.definition.healAmount);
+            this.positionEnemyVisual(ally, ally.visual);
+          }
+        });
+      }
+    }
+    if (!enemy.isBoss) return;
+    enemy.bossAbilityTimer -= dt;
+    if (enemy.bossAbilityTimer > 0) return;
+    enemy.bossAbilityTimer = 7;
+    const ability = enemy.definition.ability;
+    if ((ability === 'reinforce' || ability === 'summon') && this.enemies.length < 52) {
+      const summonCount = ability === 'reinforce' ? 3 : 2;
+      for (let i = 0; i < summonCount; i += 1) {
+        this.spawnEnemy('scout', { x: enemy.x - 12 * (i + 1), y: enemy.y, pathIndex: enemy.pathIndex }, true);
+      }
+      this.setNotice(`${enemy.definition.name.toUpperCase()} ${enemy.definition.abilityLabel.toUpperCase()}`);
+    } else if (ability === 'heal') {
+      this.enemies.forEach(ally => {
+        if (ally !== enemy && ally.alive && Math.hypot(ally.x - enemy.x, ally.y - enemy.y) < 135) {
+          ally.hp = Math.min(ally.maxHp, ally.hp + ally.maxHp * .12);
+          this.positionEnemyVisual(ally, ally.visual);
+        }
+      });
+      enemy.hp = Math.min(enemy.maxHp, enemy.hp + enemy.maxHp * .035);
+      this.positionEnemyVisual(enemy, enemy.visual);
+      this.setNotice('VERDANT MATRIARCH · RESTORATION PULSE');
+    } else if (ability === 'armor') {
+      enemy.armorBoostTimer = 3.5;
+      this.setNotice('DUNE COLOSSUS · ARMOURED SHELL');
+    } else if (ability === 'frost') {
+      enemy.speedBoostTimer = 2.8;
+      this.setNotice('FROST WYRM · GLACIAL SURGE');
+    }
+  }
+
+  updateTowers(dt) {
+    for (const tower of this.turrets) {
+      const definition = TOWER_DEFINITIONS[tower.typeId];
+      const stats = getTowerStats(tower);
+      tower.cool = Math.max(0, tower.cool - dt);
+      if (tower.typeId === 'barracks') {
+        this.updateBarracks(tower, stats);
+        continue;
+      }
+      const target = selectNearestTarget(tower, this.enemies, { ...definition, range: stats.range }, ENEMY_DEFINITIONS);
+      if (!target) continue;
+      tower.visual.barrel.rotation = Phaser.Math.Angle.Between(tower.x, tower.y, target.x, target.y);
+      if (tower.cool <= 0) this.fireTower(tower, target, stats, definition);
+    }
+  }
+
+  updateBarracks(tower, stats) {
+    const blockRange = 64;
+    let target = tower.blockedEnemy;
+    if (!target || !target.alive || Math.hypot(target.x - tower.x, target.y - tower.y) > blockRange + 12) {
+      if (target?.blockedBy === tower) target.blockedBy = null;
+      tower.blockedEnemy = null;
+      target = this.enemies.find(enemy => enemy.alive && enemy.definition.layer === 'ground' && !enemy.blockedBy && Math.hypot(enemy.x - tower.x, enemy.y - tower.y) <= blockRange) || null;
+      if (target) {
+        tower.blockedEnemy = target;
+        target.blockedBy = tower;
+      }
+    }
+    if (!target) return;
+    tower.visual.barrel.rotation = Phaser.Math.Angle.Between(tower.x, tower.y, target.x, target.y);
+    if (tower.cool <= 0) {
+      tower.cool = stats.fireRate;
+      this.hitEnemy(target, tower, stats.damage, 'physical');
+    }
+  }
+
+  fireTower(tower, target, stats, definition) {
+    tower.cool = stats.fireRate;
+    const projectileColor = definition.color;
+    const projectile = this.add.circle(tower.x, tower.y - 9, tower.typeId === 'artillery' ? 6 : 4, projectileColor).setStrokeStyle(1, 0xf1dfbd).setDepth(26);
+    const destination = { x: target.x, y: target.y - (target.definition.layer === 'air' ? 28 : 0) };
+    this.tweens.add({
+      targets: projectile,
+      x: destination.x,
+      y: destination.y,
+      duration: tower.typeId === 'artillery' ? 320 : 170,
+      onComplete: () => {
+        projectile.destroy();
+        if (this.ended || !target.alive) return;
+        if (tower.typeId === 'artillery') {
+          const radius = Math.max(40, stats.splashRadius || 62);
+          const blast = this.add.circle(target.x, target.y, radius * .45, 0xe3a15d, .3).setStrokeStyle(2, 0xf5d5a0, .75).setDepth(25);
+          this.tweens.add({ targets: blast, scale: 1.6, alpha: 0, duration: 260, onComplete: () => blast.destroy() });
+          this.enemies.filter(enemy => enemy.alive && Math.hypot(enemy.x - target.x, enemy.y - target.y) <= radius)
+            .forEach(enemy => this.hitEnemy(enemy, tower, stats.damage, definition.damageType));
+        } else {
+          this.hitEnemy(target, tower, stats.damage, definition.damageType);
+          if (stats.slow && target.alive) target.slowTimer = 2.2;
+        }
+      }
+    });
+  }
+
+  hitEnemy(enemy, tower, damage, damageType) {
+    if (!enemy?.alive) return;
+    const armor = enemy.definition.armor + (enemy.armorBoostTimer > 0 ? 4 : 0);
+    const dealt = calculateDamage({ baseDamage: damage, armor, resistance: enemy.definition.magicResistance, damageType });
+    enemy.hp -= Math.max(.25, dealt);
+    this.positionEnemyVisual(enemy, enemy.visual);
+    if (enemy.hp <= 0) {
+      this.score += enemy.definition.score;
+      this.credits += enemy.definition.reward;
+      this.removeEnemy(enemy);
+      this.refreshHud();
+    }
+  }
+
+  removeEnemy(enemy) {
+    enemy.alive = false;
+    if (enemy.blockedBy?.blockedEnemy === enemy) enemy.blockedBy.blockedEnemy = null;
+    enemy.blockedBy = null;
+    [enemy.visual?.container, enemy.visual?.barBack, enemy.visual?.bar, enemy.visual?.label].forEach(object => object?.destroy());
+    this.enemies = this.enemies.filter(item => item !== enemy);
+  }
+
+  completeWave() {
+    this.waveActive = false;
+    this.credits += this.wavePlan.reward;
+    this.refreshHud();
+    if (this.mode === 'campaign' && this.wave >= this.battlefield.waves) {
+      this.showVictory();
+      return;
+    }
+    this.waveButtonText.setText(`START WAVE ${this.wave + 1}`);
+    this.waveButton.setFillStyle(0xd7ad62);
+    this.setNotice(`WAVE ${this.wave} CLEARED · +${this.wavePlan.reward} GOLD · PREPARE THE NEXT DEFENCE`);
+  }
+
+  refreshHud() {
+    this.hWave?.setText(`WAVE ${this.wave}`);
+    this.hScore?.setText(`SCORE ${this.score}`);
+    this.hCredits?.setText(`GOLD ${this.credits}`);
+    this.hLives?.setText(`BASE ${this.lives}`);
+    if (this.waveButtonText && !this.waveActive && !this.ended) this.waveButtonText.setText(`START WAVE ${this.wave + 1}`);
+  }
+
+  setNotice(text) {
+    if (this.notice?.active) this.notice.setText(text);
+  }
+
+  togglePause() {
+    if (this.ended) return;
+    if (this.isPaused) this.closePause();
+    else this.openPause();
+  }
+
+  openPause() {
+    if (this.isPaused) return;
+    this.isPaused = true;
+    this.clearPanel();
+    this.pauseObjects = [];
+    const add = object => { object.setDepth(60); this.pauseObjects.push(object); return object; };
+    add(this.add.rectangle(W / 2, H / 2, W, H, 0x02080e, .8));
+    add(this.add.rectangle(W / 2, H / 2, 400, 270, 0x102638, 1).setStrokeStyle(2, 0xd7ad62));
+    add(this.add.text(W / 2, 220, 'BATTLE PAUSED', { fontSize: '27px', color: '#e7c887', fontStyle: 'bold' }).setOrigin(.5));
+    const resume = add(this.add.text(W / 2, 300, 'RESUME BATTLE', { fontSize: '14px', color: '#101a20', backgroundColor: '#d7ad62', padding: { x: 24, y: 12 }, fontStyle: 'bold' }).setOrigin(.5).setInteractive({ useHandCursor: true }));
+    resume.on('pointerdown', () => this.closePause());
+    const quit = add(this.add.text(W / 2, 365, 'RETURN TO OPERATIONS', { fontSize: '13px', color: '#edf3f6', backgroundColor: '#29465a', padding: { x: 20, y: 11 }, fontStyle: 'bold' }).setOrigin(.5).setInteractive({ useHandCursor: true }));
+    quit.on('pointerdown', () => this.scene.start('ModeSelectScene'));
+    this.tweens.pauseAll();
+  }
+
+  closePause() {
+    this.isPaused = false;
+    this.tweens.resumeAll();
+    this.pauseObjects.forEach(object => object.destroy());
+    this.pauseObjects = [];
+  }
+
+  showDefeat() {
+    if (this.ended) return;
+    this.ended = true;
+    this.waveActive = false;
+    this.showResultPanel('COMMAND BASE LOST', `FINAL SCORE ${this.score}  ·  REACHED WAVE ${this.wave}`, [
+      { label: 'REDEPLOY', callback: () => this.scene.restart({ accessMode: this.accessMode, mode: this.mode, campaignId: this.campaignId }), primary: true },
+      { label: 'OPERATIONS', callback: () => this.scene.start('ModeSelectScene') }
+    ]);
+  }
+
+  showVictory() {
+    if (this.ended) return;
+    this.ended = true;
+    const next = CAMPAIGNS.find(campaign => campaign.number === this.battlefield.number + 1);
+    const actions = [];
+    if (next) actions.push({ label: 'NEXT CAMPAIGN', callback: () => this.scene.start('PlayScene', { accessMode: this.accessMode, mode: 'campaign', campaignId: next.id }), primary: true });
+    actions.push({ label: 'CAMPAIGN MAP', callback: () => this.scene.start('CampaignSelectScene') });
+    actions.push({ label: 'MAIN MENU', callback: () => this.scene.start('MainMenuScene') });
+    this.showResultPanel('CAMPAIGN COMPLETED', `${this.battlefield.title.toUpperCase()}  ·  SCORE ${this.score}  ·  BASE ${this.lives}`, actions);
+  }
+
+  showResultPanel(title, subtitle, actions) {
+    this.clearPanel();
+    this.add.rectangle(W / 2, H / 2, W, H, 0x02080e, .84).setDepth(70);
+    this.add.rectangle(W / 2, H / 2, 560, 330, 0x102638, 1).setStrokeStyle(2, 0xd7ad62).setDepth(71);
+    this.add.text(W / 2, 205, title, { fontSize: '27px', color: '#e7c887', fontStyle: 'bold' }).setOrigin(.5).setDepth(72);
+    this.add.text(W / 2, 260, subtitle, { fontSize: '12px', color: '#d4e0e7' }).setOrigin(.5).setDepth(72);
+    const count = actions.length;
+    const width = Math.min(210, 560 / count - 18);
+    actions.forEach((action, index) => {
+      const x = W / 2 + (index - (count - 1) / 2) * (width + 15);
+      const button = this.add.rectangle(x, 355, width, 48, action.primary ? 0xd7ad62 : 0x29465a).setDepth(72).setInteractive({ useHandCursor: true });
+      this.add.text(x, 355, action.label, { fontSize: '10px', color: action.primary ? '#101a20' : '#edf3f6', fontStyle: 'bold' }).setOrigin(.5).setDepth(73);
+      button.on('pointerdown', action.callback);
+    });
+  }
 }
