@@ -1,0 +1,100 @@
+import Phaser from 'phaser';
+
+const W = 1000, H = 600, COST = 60;
+export class PlayScene extends Phaser.Scene {
+  constructor() { super('PlayScene'); }
+  create() {
+    this.credits=180; this.lives=15; this.score=0; this.wave=1;
+    this.spawned=0; this.spawnTimer=1; this.enemies=[]; this.turrets=[]; this.pads=[]; this.ended=false;
+    this.path=[[-25,300],[190,300],[190,170],[430,170],[430,445],[720,445],[720,300],[950,300]];
+    this.drawMap(); this.makeHud(); this.makePads(); this.refresh();
+  }
+  drawMap() {
+    const g=this.add.graphics();
+    g.fillStyle(0x0a1b2a).fillRect(0,0,W,H);
+    g.fillStyle(0x10364a).fillRect(0,76,W,450);
+    g.fillStyle(0x1c493f).fillRect(0,0,W,76).fillRect(0,526,W,74);
+    g.lineStyle(1,0x28556a,.3);
+    for(let x=0;x<W;x+=50) g.lineBetween(x,76,x,526);
+    for(let y=100;y<526;y+=50) g.lineBetween(0,y,W,y);
+    g.lineStyle(46,0x806d4b,.95).beginPath().moveTo(...this.path[0]);
+    this.path.slice(1).forEach(p=>g.lineTo(...p)); g.strokePath();
+    g.lineStyle(2,0xd7ad62,.4).beginPath().moveTo(...this.path[0]);
+    this.path.slice(1).forEach(p=>g.lineTo(...p)); g.strokePath();
+    g.fillStyle(0x142d40).fillRoundedRect(884,244,92,112,9);
+    g.lineStyle(3,0xd7ad62).strokeRoundedRect(884,244,92,112,9);
+    g.fillStyle(0xd7ad62).fillCircle(930,280,13);
+    g.fillStyle(0x0a1b2a).fillRect(922,298,16,35);
+    this.add.text(930,367,'COMMAND BASE',{fontSize:'10px',color:'#f1d9ad',fontStyle:'bold'}).setOrigin(.5);
+    this.add.text(22,555,'COASTAL DEFENSE ZONE / SECTOR 01',{fontSize:'10px',color:'#9bb4c4'});
+  }
+  makeHud() {
+    this.add.rectangle(W/2,28,W,56,0x07111d,.96);
+    const s={fontSize:'13px',color:'#edf3fa',fontStyle:'bold'};
+    this.hWave=this.add.text(22,17,'',s); this.hScore=this.add.text(245,17,'',s);
+    this.hCredits=this.add.text(465,17,'',s); this.hLives=this.add.text(710,17,'',s);
+    this.notice=this.add.text(W/2,82,'SELECT A GOLD BUILD PAD · TURRET COST: 60',{
+      fontSize:'11px',color:'#f0d7aa',backgroundColor:'#0b1a28',padding:{x:10,y:7}
+    }).setOrigin(.5,0);
+  }
+  makePads() {
+    [[100,155],[300,105],[350,270],[565,105],[570,350],[835,170],[835,475],[260,500]].forEach(([x,y])=>{
+      const ring=this.add.circle(x,y,20,0x172a38).setStrokeStyle(2,0xd7ad62);
+      const plus=this.add.text(x,y-1,'+',{fontSize:'23px',color:'#f1d9ad'}).setOrigin(.5);
+      const zone=this.add.zone(x,y,48,48).setInteractive({useHandCursor:true});
+      const pad={x,y,ring,plus,zone,built:false}; zone.on('pointerdown',()=>this.build(pad)); this.pads.push(pad);
+    });
+  }
+  build(p) {
+    if(this.ended||p.built)return;
+    if(this.credits<COST){this.message('NOT ENOUGH CREDITS');return;}
+    this.credits-=COST;p.built=true;p.ring.destroy();p.plus.destroy();p.zone.disableInteractive();
+    const base=this.add.circle(p.x,p.y,16,0x1b4056).setStrokeStyle(3,0x6db5d2);
+    const barrel=this.add.rectangle(p.x+9,p.y-2,25,7,0xd7ad62).setOrigin(.15,.5);
+    this.add.circle(p.x,p.y,5,0xe8f5ff);
+    this.turrets.push({x:p.x,y:p.y,base,barrel,cool:0,range:155}); this.message('TURRET DEPLOYED');this.refresh();
+  }
+  spawn() {
+    const [x,y]=this.path[0],hp=2+Math.floor((this.wave-1)*.8);
+    const body=this.add.circle(x,y,13,0xc85c58).setStrokeStyle(2,0xffb4a7);
+    const core=this.add.circle(x,y,4,0xffe3d9);
+    const back=this.add.rectangle(x,y-21,30,4,0x401f24);
+    const bar=this.add.rectangle(x-15,y-21,30,4,0xe87968).setOrigin(0,.5);
+    this.enemies.push({x,y,body,core,back,bar,hp,maxHp:hp,speed:56+this.wave*3,index:1,alive:true});
+    if(++this.spawned>=10){this.spawned=0;this.wave++;this.message('INCOMING WAVE '+this.wave);this.refresh();}
+  }
+  update(_,delta) {
+    if(this.ended)return;
+    const dt=Math.min(delta/1000,.05); this.spawnTimer-=dt;
+    if(this.spawnTimer<=0){this.spawn();this.spawnTimer=Math.max(.62,1.55-this.wave*.045);}
+    for(const e of [...this.enemies]){
+      const t=this.path[e.index]; if(!t)continue;
+      const dx=t[0]-e.x,dy=t[1]-e.y,d=Math.hypot(dx,dy),step=e.speed*dt;
+      if(d<=step+2){e.x=t[0];e.y=t[1];e.index++;if(e.index>=this.path.length){this.remove(e);this.lives--;this.refresh();if(this.lives<=0)this.gameOver();continue;}}
+      else{e.x+=dx/d*step;e.y+=dy/d*step;}
+      e.body.setPosition(e.x,e.y);e.core.setPosition(e.x,e.y);e.back.setPosition(e.x,e.y-21);e.bar.setPosition(e.x-15,e.y-21);
+    }
+    for(const t of this.turrets){
+      t.cool-=dt;
+      const target=this.enemies.filter(e=>e.alive&&Phaser.Math.Distance.Between(t.x,t.y,e.x,e.y)<=t.range)
+        .sort((a,b)=>Phaser.Math.Distance.Between(t.x,t.y,a.x,a.y)-Phaser.Math.Distance.Between(t.x,t.y,b.x,b.y))[0];
+      if(!target)continue;
+      t.barrel.rotation=Phaser.Math.Angle.Between(t.x,t.y,target.x,target.y);
+      if(t.cool<=0){t.cool=.72;const shot=this.add.circle(t.x,t.y,4,0xf4d58f);
+        this.tweens.add({targets:shot,x:target.x,y:target.y,duration:180,onComplete:()=>{
+          shot.destroy();if(!target.alive||this.ended)return;target.hp--;target.bar.width=Math.max(0,30*target.hp/target.maxHp);
+          if(target.hp<=0){this.remove(target);this.score+=100;this.credits+=20;this.refresh();}
+        }});}
+    }
+  }
+  remove(e){e.alive=false;[e.body,e.core,e.back,e.bar].forEach(o=>o.destroy());this.enemies=this.enemies.filter(v=>v!==e);}
+  message(txt){this.notice.setText(txt);this.time.delayedCall(1800,()=>{if(this.notice?.active&&!this.ended)this.notice.setText('SELECT A GOLD BUILD PAD · TURRET COST: 60');});}
+  refresh(){this.hWave?.setText('WAVE '+this.wave);this.hScore?.setText('SCORE '+this.score);this.hCredits?.setText('CREDITS '+this.credits);this.hLives?.setText('BASE INTEGRITY '+this.lives);}
+  gameOver(){
+    this.ended=true;this.add.rectangle(W/2,H/2,W,H,0x050b12,.84);
+    this.add.text(W/2,225,'COMMAND BASE LOST',{fontSize:'34px',color:'#f1d9ad',fontStyle:'bold'}).setOrigin(.5);
+    this.add.text(W/2,280,'FINAL SCORE '+this.score+' · WAVE '+this.wave,{fontSize:'16px',color:'#edf3fa'}).setOrigin(.5);
+    const b=this.add.text(W/2,355,'REDEPLOY ↻',{fontSize:'17px',color:'#081321',backgroundColor:'#d7ad62',padding:{x:22,y:13},fontStyle:'bold'}).setOrigin(.5).setInteractive({useHandCursor:true});
+    b.on('pointerdown',()=>this.scene.restart());
+  }
+}
