@@ -3,11 +3,13 @@ import Phaser from 'phaser';
 const W = 1000, H = 600, COST = 60;
 export class PlayScene extends Phaser.Scene {
   constructor() { super('PlayScene'); }
+  init(data) { this.accessMode = data?.accessMode || 'guest'; }
   create() {
     this.credits=180; this.lives=15; this.score=0; this.wave=1;
-    this.spawned=0; this.spawnTimer=1; this.enemies=[]; this.turrets=[]; this.pads=[]; this.ended=false;
+    this.spawned=0; this.spawnTimer=1; this.enemies=[]; this.turrets=[]; this.pads=[]; this.ended=false; this.isPaused=false;
     this.path=[[-25,300],[190,300],[190,170],[430,170],[430,445],[720,445],[720,300],[950,300]];
     this.drawMap(); this.makeHud(); this.makePads(); this.refresh();
+    this.input.keyboard?.on('keydown-ESC', () => this.togglePause());
   }
   drawMap() {
     const g=this.add.graphics();
@@ -33,6 +35,9 @@ export class PlayScene extends Phaser.Scene {
     const s={fontSize:'13px',color:'#edf3fa',fontStyle:'bold'};
     this.hWave=this.add.text(22,17,'',s); this.hScore=this.add.text(245,17,'',s);
     this.hCredits=this.add.text(465,17,'',s); this.hLives=this.add.text(710,17,'',s);
+    const pauseBg=this.add.rectangle(958,28,58,38,0x1b3447,1).setStrokeStyle(1,0xd7ad62).setInteractive({useHandCursor:true});
+    this.add.text(958,28,'Ⅱ',{fontSize:'19px',color:'#f1d9ad'}).setOrigin(.5);
+    pauseBg.on('pointerdown',()=>this.togglePause());
     this.notice=this.add.text(W/2,82,'SELECT A GOLD BUILD PAD · TURRET COST: 60',{
       fontSize:'11px',color:'#f0d7aa',backgroundColor:'#0b1a28',padding:{x:10,y:7}
     }).setOrigin(.5,0);
@@ -46,7 +51,7 @@ export class PlayScene extends Phaser.Scene {
     });
   }
   build(p) {
-    if(this.ended||p.built)return;
+    if(this.ended||this.isPaused||p.built)return;
     if(this.credits<COST){this.message('NOT ENOUGH CREDITS');return;}
     this.credits-=COST;p.built=true;p.ring.destroy();p.plus.destroy();p.zone.disableInteractive();
     const base=this.add.circle(p.x,p.y,16,0x1b4056).setStrokeStyle(3,0x6db5d2);
@@ -64,7 +69,7 @@ export class PlayScene extends Phaser.Scene {
     if(++this.spawned>=10){this.spawned=0;this.wave++;this.message('INCOMING WAVE '+this.wave);this.refresh();}
   }
   update(_,delta) {
-    if(this.ended)return;
+    if(this.ended||this.isPaused)return;
     const dt=Math.min(delta/1000,.05); this.spawnTimer-=dt;
     if(this.spawnTimer<=0){this.spawn();this.spawnTimer=Math.max(.62,1.55-this.wave*.045);}
     for(const e of [...this.enemies]){
@@ -82,19 +87,35 @@ export class PlayScene extends Phaser.Scene {
       t.barrel.rotation=Phaser.Math.Angle.Between(t.x,t.y,target.x,target.y);
       if(t.cool<=0){t.cool=.72;const shot=this.add.circle(t.x,t.y,4,0xf4d58f);
         this.tweens.add({targets:shot,x:target.x,y:target.y,duration:180,onComplete:()=>{
-          shot.destroy();if(!target.alive||this.ended)return;target.hp--;target.bar.width=Math.max(0,30*target.hp/target.maxHp);
+          shot.destroy();if(!target.alive||this.ended||this.isPaused)return;target.hp--;target.bar.width=Math.max(0,30*target.hp/target.maxHp);
           if(target.hp<=0){this.remove(target);this.score+=100;this.credits+=20;this.refresh();}
         }});}
     }
   }
   remove(e){e.alive=false;[e.body,e.core,e.back,e.bar].forEach(o=>o.destroy());this.enemies=this.enemies.filter(v=>v!==e);}
-  message(txt){this.notice.setText(txt);this.time.delayedCall(1800,()=>{if(this.notice?.active&&!this.ended)this.notice.setText('SELECT A GOLD BUILD PAD · TURRET COST: 60');});}
+  message(txt){this.notice.setText(txt);this.time.delayedCall(1800,()=>{if(this.notice?.active&&!this.ended&&!this.isPaused)this.notice.setText('SELECT A GOLD BUILD PAD · TURRET COST: 60');});}
   refresh(){this.hWave?.setText('WAVE '+this.wave);this.hScore?.setText('SCORE '+this.score);this.hCredits?.setText('CREDITS '+this.credits);this.hLives?.setText('BASE INTEGRITY '+this.lives);}
+  togglePause(){if(this.ended)return;if(this.isPaused){this.closePause();return;}this.openPause();}
+  openPause(){
+    if(this.isPaused)return;this.isPaused=true;
+    this.pauseObjects=[];
+    const add=o=>{o.setDepth(50);this.pauseObjects.push(o);return o;};
+    add(this.add.rectangle(W/2,H/2,W,H,0x02080e,.78));
+    add(this.add.rectangle(W/2,H/2,390,260,0x102638,1).setStrokeStyle(2,0xd7ad62));
+    add(this.add.text(W/2,220,'BATTLE PAUSED',{fontSize:'27px',color:'#e7c887',fontStyle:'bold'}).setOrigin(.5));
+    const resume=add(this.add.text(W/2,300,'RESUME BATTLE',{fontSize:'14px',color:'#101a20',backgroundColor:'#d7ad62',padding:{x:24,y:12},fontStyle:'bold'}).setOrigin(.5).setInteractive({useHandCursor:true}));
+    resume.on('pointerdown',()=>this.closePause());
+    const quit=add(this.add.text(W/2,360,'RETURN TO MAIN MENU',{fontSize:'13px',color:'#edf3f6',backgroundColor:'#29465a',padding:{x:20,y:11},fontStyle:'bold'}).setOrigin(.5).setInteractive({useHandCursor:true}));
+    quit.on('pointerdown',()=>this.scene.start('MainMenuScene'));
+  }
+  closePause(){this.isPaused=false;this.pauseObjects?.forEach(o=>o.destroy());this.pauseObjects=[];}
   gameOver(){
-    this.ended=true;this.add.rectangle(W/2,H/2,W,H,0x050b12,.84);
-    this.add.text(W/2,225,'COMMAND BASE LOST',{fontSize:'34px',color:'#f1d9ad',fontStyle:'bold'}).setOrigin(.5);
-    this.add.text(W/2,280,'FINAL SCORE '+this.score+' · WAVE '+this.wave,{fontSize:'16px',color:'#edf3fa'}).setOrigin(.5);
-    const b=this.add.text(W/2,355,'REDEPLOY ↻',{fontSize:'17px',color:'#081321',backgroundColor:'#d7ad62',padding:{x:22,y:13},fontStyle:'bold'}).setOrigin(.5).setInteractive({useHandCursor:true});
-    b.on('pointerdown',()=>this.scene.restart());
+    this.ended=true;this.add.rectangle(W/2,H/2,W,H,0x050b12,.84).setDepth(60);
+    this.add.text(W/2,210,'COMMAND BASE LOST',{fontSize:'34px',color:'#f1d9ad',fontStyle:'bold'}).setOrigin(.5).setDepth(61);
+    this.add.text(W/2,265,'FINAL SCORE '+this.score+' · WAVE '+this.wave,{fontSize:'16px',color:'#edf3fa'}).setOrigin(.5).setDepth(61);
+    const retry=this.add.text(W/2,345,'REDEPLOY ↻',{fontSize:'15px',color:'#081321',backgroundColor:'#d7ad62',padding:{x:22,y:13},fontStyle:'bold'}).setOrigin(.5).setInteractive({useHandCursor:true}).setDepth(61);
+    retry.on('pointerdown',()=>this.scene.restart({accessMode:this.accessMode}));
+    const menu=this.add.text(W/2,405,'MAIN MENU',{fontSize:'13px',color:'#edf3fa',backgroundColor:'#29465a',padding:{x:22,y:11},fontStyle:'bold'}).setOrigin(.5).setInteractive({useHandCursor:true}).setDepth(61);
+    menu.on('pointerdown',()=>this.scene.start('MainMenuScene'));
   }
 }
