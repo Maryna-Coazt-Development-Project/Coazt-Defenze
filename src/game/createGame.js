@@ -1,8 +1,8 @@
 import Phaser from 'phaser';
 import { MainMenuScene } from './scenes/MainMenuScene.js';
 import { ModeSelectScene } from './scenes/ModeSelectScene.js';
-import { CampaignSelectScene } from './scenes/CampaignSelectScene.js';
-import { PlayScene } from './scenes/PlayScene.js';
+import { ProgressionCampaignSelectScene } from './scenes/ProgressionCampaignSelectScene.js';
+import { EnhancedPlayScene } from './scenes/EnhancedPlayScene.js';
 
 const GAME_WIDTH = 1000;
 const GAME_HEIGHT = 600;
@@ -28,6 +28,6 @@ export function createGame() {
       width: GAME_WIDTH,
       height: GAME_HEIGHT
     },
-    scene: [MainMenuScene, ModeSelectScene, CampaignSelectScene, PlayScene]
+    scene: [MainMenuScene, ModeSelectScene, ProgressionCampaignSelectScene, EnhancedPlayScene]
   });
 }
