@@ -1,8 +1,26 @@
 import { createGame } from './game/createGame.js';
-export function initializeSite() {
-  const year = document.querySelector('#year');
-  if (year) year.textContent = new Date().getFullYear();
-  createGame();
-  document.querySelector('#login-button')?.addEventListener('click', () => alert('Player login will be added in Phase 3.'));
-  document.querySelector('#signup-button')?.addEventListener('click', () => alert('Player registration will be added in Phase 3.'));
+
+export function initializeGame() {
+  const game = createGame();
+  const root = document.querySelector('#game-root');
+  const fullscreenButton = document.querySelector('#fullscreen-button');
+
+  fullscreenButton?.addEventListener('click', async () => {
+    try {
+      if (!document.fullscreenElement) await root?.requestFullscreen?.();
+      else await document.exitFullscreen?.();
+    } catch {
+      fullscreenButton.textContent = 'Fullscreen unavailable';
+    }
+  });
+
+  document.addEventListener('fullscreenchange', () => {
+    if (fullscreenButton) {
+      fullscreenButton.textContent = document.fullscreenElement ? '⤢' : '⛶';
+      fullscreenButton.setAttribute('aria-label', document.fullscreenElement ? 'Exit fullscreen' : 'Enter fullscreen');
+    }
+    game?.scale?.refresh();
+  });
+
+  return game;
 }
