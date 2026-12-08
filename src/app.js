@@ -5,6 +5,11 @@ export function initializeGame() {
   const root = document.querySelector('#game-root');
   const fullscreenButton = document.querySelector('#fullscreen-button');
 
+  const refreshScale = () => {
+    // Mobile browsers can report the final viewport a moment after rotation.
+    requestAnimationFrame(() => game?.scale?.refresh());
+  };
+
   fullscreenButton?.addEventListener('click', async () => {
     try {
       if (!document.fullscreenElement) await root?.requestFullscreen?.();
@@ -19,8 +24,11 @@ export function initializeGame() {
       fullscreenButton.textContent = document.fullscreenElement ? '⤢' : '⛶';
       fullscreenButton.setAttribute('aria-label', document.fullscreenElement ? 'Exit fullscreen' : 'Enter fullscreen');
     }
-    game?.scale?.refresh();
+    refreshScale();
   });
+
+  window.addEventListener('resize', refreshScale, { passive: true });
+  window.addEventListener('orientationchange', refreshScale, { passive: true });
 
   return game;
 }
