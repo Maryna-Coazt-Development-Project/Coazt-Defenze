@@ -1,68 +1,36 @@
-COAZT DEFENZE — PHASE 4A RESPONSIVE FOUNDATION
+# Coazt Defenze — Phase 4B Tower & Weapon System
 
-This package contains replacement files and one new utility/test file.
-It is designed for the repository's current main branch structure.
+This package updates the existing Phase 4A repository; it is not a standalone replacement project. Keep all other repository files unchanged.
 
-REPLACE these existing files with the matching files in this ZIP:
-- index.html
-- package.json
-- src/app.js
-- src/game/createGame.js
-- src/game/scenes/PlayScene.js
-- src/styles/main.css
-- .github/workflows/deploy.yml
+## Files to replace / add
 
-ADD these new files:
-- src/game/systems/viewport.js
-- src/tests/viewport.test.js
+Replace these existing files:
+- `src/game/data/towers.js`
+- `src/game/systems/combatMath.js`
+- `src/game/scenes/PlayScene.js`
+- `src/tests/phase4-1.test.js`
 
-DELETE this obsolete file:
-- src/game/gameConfig.js
+Add this new file:
+- `src/game/systems/towerSystem.js`
 
-Reason: it is an unused legacy Phaser configuration (1280x720/FIT with an empty
-scene list). The real game is configured in src/game/createGame.js. Keeping two
-competing configuration files invites future developers to edit the wrong one.
-The current audited source imports createGame.js and does not import gameConfig.js.
+## Implemented in this package
+- Four selectable towers: Marksman, Artillery, Arcane and Barracks.
+- Tower choice menu on every empty build pad, with costs, roles and descriptions.
+- Credit checks and purchase deduction.
+- Marksman precision attacks, Artillery splash damage, Arcane magic damage (including flying targets), and Barracks defenders that block ground enemies and attack them.
+- Level 2 upgrades and Level 3 branching specialisations (two branches per family).
+- Tower statistics update from upgrades and specialisations.
+- Sell action with a 70% refund of total construction and upgrade spending.
+- Automated tests for tower data, affordability, upgrade progression, specialisations, refunds, combat math, targeting and wave pacing.
 
-RESPONSIVE DESIGN DECISION
-- Phaser uses FIT rather than EXPAND. FIT scales the whole 1000x600 logical game
-  uniformly, so the battlefield and HUD are not stretched or clipped by changing
-  the visible world size.
-- Landscape is the recommended play orientation for a tower-defense battlefield.
-  A portrait phone shows a rotate hint; it remains possible to open the game, but
-  the fixed 5:3 battlefield will be smaller in portrait. A dedicated portrait HUD
-  is a separate design task and is not falsely claimed as complete here.
-- Safe-area insets are respected for notches and fullscreen mobile layouts.
-- Pointer input supports multi-touch; taps and mouse clicks use Phaser's same
-  pointer events. The current game still uses its existing fixed logical layout.
-- Device pixel ratio is capped at 2 to avoid unnecessarily heavy mobile rendering.
-
-TESTING
-Run:
-  npm install
-  npm test
-  npm run build
-
-The included tests validate the responsive viewport calculations. They do not
-replace real-device gameplay checks. Test at minimum on a laptop browser, phone
-in landscape and portrait, and a tablet before marking Phase 4A complete.
-
-ANDROID / GITHUB UPLOAD
+## Apply from Android
 1. Download and extract the ZIP.
-2. Open the repository on GitHub and upload/replace each listed file at the
-   exact same path. Upload the src and .github folders with their folder paths
-   preserved; do not upload the ZIP itself into the repository.
-3. Delete src/game/gameConfig.js from GitHub (the GitHub file menu -> Delete file).
-4. Commit the changes to main. GitHub Actions will run npm test before build/deploy.
-5. Wait for the workflow to finish, then test the deployed game on real devices.
+2. Open the repository on GitHub and navigate to each path listed above.
+3. Replace the complete contents of the matching files. Create `towerSystem.js` at the exact path.
+4. Commit the changes to the default branch (or a Phase 4B branch).
+5. Open GitHub Actions and confirm the test, build and Pages deployment jobs succeed.
 
-Do not delete src/game/createGame.js. It is now the single authoritative Phaser
-configuration entry point.
+Do not delete `src/game/createGame.js`, `src/game/data/enemies.js`, `src/game/systems/targetingSystem.js`, `src/game/systems/waveDirector.js`, `src/app.js`, or the Phase 4A viewport files.
 
-PHASE 4A STATUS LIMITS
-The code package and pure viewport tests are prepared. Node syntax checks and the
-4 included viewport tests pass in the preparation environment. A Vite production
-build could not be run here because dependencies were not installed; npm install
-also timed out in this environment. GitHub Actions will perform the real build
-once these files are committed. Phase 4A is not accepted until that deployment
-and laptop/phone/tablet checks pass.
+## Verification status
+The package includes automated Node tests. The game runtime build and live browser gameplay still need to be verified by GitHub Actions and a device test after the files are applied. This package does not claim those checks have already passed.
