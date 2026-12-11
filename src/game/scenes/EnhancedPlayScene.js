@@ -254,7 +254,7 @@ export class EnhancedPlayScene extends PlayScene {
       }
       barrelLength = 18;
       barrelColor = 0xded5ff;
-    } else {
+    } else if (tower.typeId === 'barracks') {
       if (level === 1) {
         body.fillStyle(0x76543b, 1).fillRect(-18, -17, 36, 26);
         body.fillStyle(0x456d4c, 1).fillTriangle(-22, -16, 0, -37, 22, -16);
@@ -275,6 +275,30 @@ export class EnhancedPlayScene extends PlayScene {
         detail.fillStyle(0xe2d0a6, 1).fillRect(-18, -17, 9, 19).fillRect(9, -17, 9, 19);
       }
       barrelLength = 17;
+    } else if (tower.typeId === 'frost') {
+      const ice = level === 1 ? 0x83cfe0 : level === 2 ? 0xa8e5f2 : 0xd2f8ff;
+      body.fillStyle(0x304c60, 1).fillRoundedRect(-17 - level * 2, -5, 34 + level * 4, 17, 4);
+      body.fillStyle(0x547f94, 1).fillTriangle(-20 - level * 2, -5, 0, -31 - level * 8, 20 + level * 2, -5);
+      detail.fillStyle(ice, .95).fillPoints([{x:0,y:-43-level*5},{x:11,y:-19},{x:0,y:-8},{x:-11,y:-19}], true);
+      detail.lineStyle(2 + level, 0xcaf5ff, .9).strokeCircle(0, -17, 13 + level * 3);
+      if (level >= 2) {
+        detail.fillStyle(ice, .8).fillPoints([{x:-25,y:-17},{x:-18,y:-30},{x:-12,y:-17}], true);
+        detail.fillStyle(ice, .8).fillPoints([{x:25,y:-17},{x:18,y:-30},{x:12,y:-17}], true);
+      }
+      barrelLength = 18;
+      barrelColor = ice;
+    } else if (tower.typeId === 'tesla') {
+      const charge = level === 1 ? 0xd9b95f : level === 2 ? 0xf0d77b : 0xffed9b;
+      body.fillStyle(0x4d5352, 1).fillRoundedRect(-18 - level * 2, -8, 36 + level * 4, 20, 4);
+      body.fillStyle(0x9b7541, 1).fillRect(-13 - level, -19 - level * 2, 26 + level * 2, 12);
+      detail.lineStyle(3, 0xb98342, 1).strokeCircle(0, -22 - level * 3, 12 + level * 3);
+      detail.lineStyle(2, charge, .95).lineBetween(0, -39 - level * 5, -9, -23).lineBetween(0, -39 - level * 5, 10, -23);
+      detail.fillStyle(charge, 1).fillCircle(0, -28 - level * 4, 6 + level);
+      if (level >= 2) {
+        detail.lineStyle(3, charge, .85).lineBetween(-20, -4, -27, -19).lineBetween(20, -4, 27, -19);
+      }
+      barrelLength = 18;
+      barrelColor = charge;
     }
 
     const barrel = this.add.rectangle(8, -8, barrelLength, tower.typeId === 'artillery' ? 10 : 6, barrelColor)
