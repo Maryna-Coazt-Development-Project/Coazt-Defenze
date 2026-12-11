@@ -775,8 +775,10 @@ export class PlayScene extends Phaser.Scene {
             this.hitEnemy(enemy, tower, stats.damage * (stats.chainDamage || definition.chainDamage || .65), definition.damageType);
           });
         } else {
-          this.hitEnemy(target, tower, stats.damage, definition.damageType);
-          if (stats.slow && target.alive) target.slowTimer = stats.slowDuration || 2.2;
+          const shatterBonus = tower.typeId === 'frost' && tower.specialisation === 'shatter' && target.slowTimer > 0
+            ? (stats.shatterMultiplier || 1.65) : 1;
+          this.hitEnemy(target, tower, stats.damage * shatterBonus, definition.damageType);
+          if (stats.slow && target.alive) target.slowTimer = Math.max(target.slowTimer || 0, stats.slowDuration || 2.2);
         }
       }
     });
