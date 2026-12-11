@@ -80,10 +80,39 @@ const ENDLESS_MAP = {
   boss: { name: 'Stormfront Tyrant', health: 170, speed: 20, armor: 3, magicResistance: 2, color: 0x9a79c4, ability: 'summon', abilityLabel: 'summons endless reinforcements' }
 };
 
-export { CAMPAIGNS, ENDLESS_MAP };
+
+const ENDLESS_MAPS = Object.freeze([
+  ENDLESS_MAP,
+  Object.freeze({
+    ...ENDLESS_MAP,
+    id: 'endless-dunes',
+    title: 'Sunscar Expanse',
+    biome: 'Endless redstone desert',
+    palette: { ground: 0x795034, groundAlt: 0x875b39, road: 0xc49a63, roadEdge: 0x67452f, center: 0xf0cf8d, water: 0x438b92, accent: 0xe0ad67, hill: 0x573a2b },
+    path: [[-35,430],[145,430],[145,285],[360,285],[360,455],[585,455],[585,165],[805,165],[805,330],[955,330]],
+    pads: [[85,330],[255,205],[280,375],[460,360],[495,95],[685,95],[705,270],[880,420]],
+    waterLine: [[60,70],[190,90],[300,70],[420,95],[555,75],[720,95],[900,70]],
+    scenery: [['rock',65,125,1.2],['rock',250,70,1],['ruin',305,475,1],['rock',450,165,1.2],['palm',520,485,1],['rock',690,445,1.1],['ruin',740,65,1.1],['palm',900,120,1],['rock',925,475,1]],
+    boss: { name: 'Dune Tyrant', health: 185, speed: 19, armor: 4, magicResistance: 1, color: 0xc18a52, ability: 'armor', abilityLabel: 'raises a hardened shell' }
+  }),
+  Object.freeze({
+    ...ENDLESS_MAP,
+    id: 'endless-frost',
+    title: 'Frostbound Ridge',
+    biome: 'Endless frozen highlands',
+    palette: { ground: 0x536d79, groundAlt: 0x607d89, road: 0x9fb5bd, roadEdge: 0x475c68, center: 0xe2edf0, water: 0x4f9ab1, accent: 0xa8d9e6, hill: 0x354d5d },
+    path: [[-35,180],[175,180],[175,415],[385,415],[385,155],[605,155],[605,345],[825,345],[825,235],[955,235]],
+    pads: [[85,285],[265,85],[285,475],[475,305],[495,75],[700,230],[720,445],[885,150]],
+    waterLine: [[0,500],[170,480],[335,500],[500,480],[670,500],[835,480],[1000,500]],
+    scenery: [['crystal',55,85,1],['rock',70,470,1.2],['crystal',285,115,1.1],['rock',320,65,1],['crystal',470,475,1.2],['rock',540,80,1.1],['crystal',745,75,1],['rock',900,430,1.2],['crystal',935,100,.9]],
+    boss: { name: 'Glacier Tyrant', health: 180, speed: 22, armor: 2, magicResistance: 3, color: 0x78bdd0, ability: 'frost', abilityLabel: 'surges forward through the pass' }
+  })
+]);
+
+export { CAMPAIGNS, ENDLESS_MAP, ENDLESS_MAPS };
 export function getCampaign(campaignId) {
   return CAMPAIGNS.find(campaign => campaign.id === campaignId) || CAMPAIGNS[0];
 }
 export function getBattlefield(mode, campaignId) {
-  return mode === 'endless' ? ENDLESS_MAP : getCampaign(campaignId);
+  return mode === 'endless' ? (ENDLESS_MAPS.find(map => map.id === campaignId) || ENDLESS_MAP) : getCampaign(campaignId);
 }
