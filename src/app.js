@@ -15,46 +15,61 @@ export function initializeGame() {
   const getSize = () => {
     const viewport = window.visualViewport;
     return {
-      width: Math.round(viewport?.width || window.innerWidth),
-      height: Math.round(viewport?.height || window.innerHeight)
+      width: Math.round(viewport?.width || document.documentElement.clientWidth || window.innerWidth),
+      height: Math.round(viewport?.height || document.documentElement.clientHeight || window.innerHeight)
     };
   };
 
   const refreshScale = () => {
-    cancelAnimationFrame(resizeFrame);
+    if (resizeFrame) cancelAnimationFrame(resizeFrame);
     resizeFrame = requestAnimationFrame(() => {
       const { width, height } = getSize();
       const profile = getViewportProfile(width, height);
       root.dataset.orientation = profile.orientation;
+      root.dataset.device = profile.deviceClass;
       root.dataset.compact = String(profile.compact);
-      root.dataset.fullscreen = String(Boolean(document.fullscreenElement));
-      if (rotateOverlay) rotateOverlay.hidden = !(profile.orientation === 'portrait' && width <= 900);
+      root.dataset.fullscreen = String(Boolean(document.fullscreenElement || document.webkitFullscreenElement));
+      root.style.setProperty('--viewport-width', `${width}px`);
+      root.style.setProperty('--viewport-height', `${height}px`);
+      root.style.setProperty('--game-scale', String(profile.scale));
+      root.style.setProperty('--game-gutter-x', `${profile.horizontalSpace}px`);
+      root.style.setProperty('--game-gutter-y', `${profile.verticalSpace}px`);
+      if (rotateOverlay) rotateOverlay.hidden = !profile.landscapeRequired || width > 900;
       game?.scale?.refresh();
     });
   };
 
+  const isFullscreen = () => Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+
   const requestImmersiveMode = async () => {
-    // Both APIs require a real user gesture on supported browsers.
-    try {
-      if (!document.fullscreenElement) {
+    // Fullscreen and orientation locking require a browser-approved user gesture.
+    // Browsers that do not support either API simply retain the normal web layout.
+    let enteredFullscreen = isFullscreen();
+    if (!enteredFullscreen) {
+      try {
         const request = root.requestFullscreen || root.webkitRequestFullscreen;
-        if (request) await request.call(root);
+        if (request) {
+          await request.call(root);
+          enteredFullscreen = isFullscreen();
+        }
+      } catch {
+        enteredFullscreen = false;
       }
-    } catch {
-      // Fullscreen is optional; the game remains usable in the browser window.
     }
 
-    try {
-      if (screen.orientation?.lock) await screen.orientation.lock('landscape');
-    } catch {
-      // iOS Safari and some browsers do not expose or permit orientation locking.
+    if (enteredFullscreen) {
+      try {
+        if (screen.orientation?.lock) await screen.orientation.lock('landscape');
+      } catch {
+        // iOS Safari and some browsers do not expose or permit orientation locking.
+      }
     }
     refreshScale();
   };
 
   const toggleFullscreen = async () => {
     try {
-      if (document.fullscreenElement) {
+      if (isFullscreen()) {
         const exit = document.exitFullscreen || document.webkitExitFullscreen;
         if (exit) await exit.call(document);
       } else {
@@ -68,27 +83,33 @@ export function initializeGame() {
   fullscreenButton?.addEventListener('click', toggleFullscreen);
   rotateAction?.addEventListener('click', requestImmersiveMode);
 
-  // The first game tap (normally Play) requests immersive mode while the
-  // browser still has a valid user-activation gesture.
+  // Auto mode requests fullscreen once, on the first actual player gesture.
+  // This is intentionally not attempted on page load: browsers reject it.
   root.addEventListener('pointerup', (event) => {
     if (event.target === fullscreenButton || event.target === rotateAction) return;
-    if (immersiveAttempted) return;
+    if (immersiveAttempted || isFullscreen()) return;
     immersiveAttempted = true;
     void requestImmersiveMode();
   }, { passive: true });
 
-  document.addEventListener('fullscreenchange', () => {
+  const updateFullscreenControl = () => {
+    const active = isFullscreen();
     if (fullscreenButton) {
-      fullscreenButton.textContent = document.fullscreenElement ? '⤢' : '⛶';
-      fullscreenButton.setAttribute('aria-label', document.fullscreenElement ? 'Exit fullscreen' : 'Enter fullscreen');
-      fullscreenButton.title = document.fullscreenElement ? 'Exit fullscreen' : 'Fullscreen';
+      fullscreenButton.textContent = active ? '⤢' : '⛶';
+      fullscreenButton.setAttribute('aria-label', active ? 'Exit fullscreen' : 'Enter fullscreen');
+      fullscreenButton.setAttribute('aria-pressed', String(active));
+      fullscreenButton.title = active ? 'Exit fullscreen' : 'Fullscreen';
     }
     refreshScale();
-  });
+  };
 
+  document.addEventListener('fullscreenchange', updateFullscreenControl);
+  document.addEventListener('webkitfullscreenchange', updateFullscreenControl);
   window.addEventListener('resize', refreshScale, { passive: true });
   window.addEventListener('orientationchange', refreshScale, { passive: true });
+  window.addEventListener('pageshow', refreshScale, { passive: true });
   window.visualViewport?.addEventListener('resize', refreshScale, { passive: true });
+  window.visualViewport?.addEventListener('scroll', refreshScale, { passive: true });
   refreshScale();
 
   return game;

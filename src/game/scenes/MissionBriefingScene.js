@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { attachAdaptiveViewport } from '../systems/viewport.js';
 import { getCampaign } from '../data/campaigns.js';
 import { getCampaignProgress } from '../systems/campaignProgression.js';
 
@@ -11,6 +12,7 @@ export class MissionBriefingScene extends Phaser.Scene {
   }
 
   create() {
+    attachAdaptiveViewport(this);
     const campaign = this.campaign;
     const progress = getCampaignProgress();
     if (!progress.unlocked.includes(campaign.id)) {
