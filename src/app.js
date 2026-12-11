@@ -26,6 +26,7 @@ export function initializeGame() {
       const { width, height } = getSize();
       const coarsePointer = window.matchMedia?.('(pointer: coarse)').matches || false;
       const profile = getViewportProfile(width, height, { coarsePointer });
+      game?.registry?.set('viewportProfile', profile);
       root.dataset.orientation = profile.orientation;
       root.dataset.device = profile.deviceClass;
       root.dataset.compact = String(profile.compact);
