@@ -1,59 +1,46 @@
 import Phaser from 'phaser';
 import { getDifficulty, setDifficulty, DIFFICULTIES } from '../systems/difficulty.js';
+import { hasGameSave, getGameSave } from '../systems/gameSave.js';
 
 export class ModeSelectScene extends Phaser.Scene {
   constructor() { super('ModeSelectScene'); }
 
   create() {
     this.drawBackdrop();
-    this.add.text(500, 76, 'SELECT YOUR OPERATION', {
-      fontFamily: 'Arial, sans-serif', fontSize: '28px', color: '#f1f5f7',
-      fontStyle: 'bold', letterSpacing: 2
+    this.add.text(500, 62, 'CHOOSE YOUR OPERATION', {
+      fontSize: '28px', color: '#f1f5f7', fontStyle: 'bold', letterSpacing: 2
     }).setOrigin(.5);
-    this.add.text(500, 116, 'Choose a campaign mission or test your limits in endless defence.', {
+    this.add.text(500, 101, 'Select a campaign journey or enter an endless frontier.', {
       fontSize: '13px', color: '#b9cbd4'
     }).setOrigin(.5);
-
-    this.add.text(500, 145, 'DIFFICULTY', { fontSize: '10px', color: '#d7ad62', fontStyle: 'bold' }).setOrigin(.5);
-    const selectedDifficulty = getDifficulty().id;
-    ['easy', 'normal', 'hard'].forEach((id, index) => {
-      const option = DIFFICULTIES[id];
-      const x = 390 + index * 110;
-      const button = this.add.rectangle(x, 170, 100, 30, selectedDifficulty === id ? 0xd7ad62 : 0x1b394b).setStrokeStyle(1, 0x7795a4).setInteractive({ useHandCursor: true });
-      this.add.text(x, 170, option.label.toUpperCase(), { fontSize: '10px', color: selectedDifficulty === id ? '#101a20' : '#edf3f6', fontStyle: 'bold' }).setOrigin(.5);
-      button.on('pointerdown', () => { setDifficulty(id); this.scene.restart(); });
-    });
-
-    this.makeModeCard(270, 350, 'CAMPAIGN MODE', 'Five handcrafted battlefields.\nEach operation has 10 waves.\nWave 5: mass assault. Wave 10: boss.', 0xd7ad62, () => {
-      this.scene.start('CampaignSelectScene');
-    });
-    this.makeModeCard(730, 350, 'ENDLESS MODE', 'Three unique frontiers. No final wave.\nEnemy pressure keeps increasing.\nFace a boss every 10 waves.', 0x79b8c8, () => this.showEndlessMaps());
-
-    this.makeButton(500, 548, 180, 42, 'BACK TO TITLE', false, () => this.scene.start('MainMenuScene'));
+    this.add.text(500, 145, 'COMMAND DIFFICULTY', { fontSize: '10px', color: '#d7ad62', fontStyle: 'bold', letterSpacing: 1 }).setOrigin(.5);
+    this.drawDifficulty();
+    this.makeModeCard(275, 355, 'CAMPAIGN', 'Explore five connected regions.\nComplete each operation to unlock\nthe next frontier.', 0xd7ad62, () => this.scene.start('CampaignMapScene'));
+    this.makeModeCard(725, 355, 'ENDLESS', 'Choose a battlefield and survive.\nEnemy pressure keeps increasing.\nSet a new personal record.', 0x79b8c8, () => this.scene.start('EndlessSelectScene'));
+    if (hasGameSave()) {
+      const save = getGameSave();
+      const resume = this.add.rectangle(500, 516, 270, 38, 0x1b493f).setStrokeStyle(1, 0x8fc4a5).setInteractive({ useHandCursor: true });
+      this.add.text(500, 516, `CONTINUE SAVED ${save.mode.toUpperCase()} · WAVE ${save.wave + 1}`, {
+        fontSize: '10px', color: '#e4f0e8', fontStyle: 'bold'
+      }).setOrigin(.5);
+      resume.on('pointerdown', () => this.scene.start('PlayScene', {
+        accessMode: 'guest', mode: save.mode, campaignId: save.campaignId, resume: true
+      }));
+    }
+    this.makeButton(500, 570, 180, 34, 'BACK TO HOMEPAGE', () => this.scene.start('MainMenuScene'));
     this.input.keyboard?.once('keydown-ESC', () => this.scene.start('MainMenuScene'));
   }
 
-  showEndlessMaps() {
-    const panel = this.add.container(500, 300).setDepth(80);
-    panel.add(this.add.rectangle(0, 0, 1000, 600, 0x020912, .82).setInteractive());
-    panel.add(this.add.rectangle(0, 0, 620, 360, 0x0b1d2b, .99).setStrokeStyle(2, 0xd7ad62));
-    panel.add(this.add.text(0, -135, 'CHOOSE YOUR FRONTIER', { fontSize: '22px', color: '#e7c887', fontStyle: 'bold' }).setOrigin(.5));
-    const maps = [
-      { id: 'endless-frontier', title: 'STORMFRONT FRONTIER', detail: 'Coastal battlefield' },
-      { id: 'endless-dunes', title: 'SUNSCAR EXPANSE', detail: 'Desert battlefield' },
-      { id: 'endless-frost', title: 'FROSTBOUND RIDGE', detail: 'Frozen battlefield' }
-    ];
-    maps.forEach((map, index) => {
-      const y = -65 + index * 72;
-      const button = this.add.rectangle(0, y, 440, 56, 0x1b394b).setStrokeStyle(1, 0x7795a4).setInteractive({ useHandCursor: true });
-      const label = this.add.text(0, y - 7, map.title, { fontSize: '12px', color: '#edf3f6', fontStyle: 'bold' }).setOrigin(.5);
-      const detail = this.add.text(0, y + 12, map.detail, { fontSize: '9px', color: '#a9c0ca' }).setOrigin(.5);
-      button.on('pointerdown', () => this.scene.start('PlayScene', { accessMode: 'guest', mode: 'endless', campaignId: map.id }));
-      panel.add([button, label, detail]);
+  drawDifficulty() {
+    const selected = getDifficulty().id;
+    ['easy', 'normal', 'hard'].forEach((id, index) => {
+      const option = DIFFICULTIES[id];
+      const x = 390 + index * 110;
+      const active = selected === id;
+      const button = this.add.rectangle(x, 175, 100, 30, active ? 0xd7ad62 : 0x1b394b).setStrokeStyle(1, 0x7795a4).setInteractive({ useHandCursor: true });
+      this.add.text(x, 175, option.label.toUpperCase(), { fontSize: '10px', color: active ? '#101a20' : '#edf3f6', fontStyle: 'bold' }).setOrigin(.5);
+      button.on('pointerdown', () => { setDifficulty(id); this.scene.restart(); });
     });
-    const close = this.add.text(0, 145, 'BACK', { fontSize: '11px', color: '#edf3f6', backgroundColor: '#334b5b', padding: { x: 24, y: 9 }, fontStyle: 'bold' }).setOrigin(.5).setInteractive({ useHandCursor: true });
-    close.on('pointerdown', () => panel.destroy());
-    panel.add(close);
   }
 
   drawBackdrop() {
@@ -64,9 +51,7 @@ export class ModeSelectScene extends Phaser.Scene {
       {x:665,y:325},{x:810,y:390},{x:915,y:335},{x:1000,y:370},{x:1000,y:600},{x:0,y:600}
     ], true);
     g.fillStyle(0x164b5b, .65).fillRect(0, 470, 1000, 130);
-    for (let i = 0; i < 7; i += 1) {
-      g.lineStyle(1, 0x4d8a98, .18).lineBetween(0, 480 + i * 18, 1000, 480 + i * 18);
-    }
+    for (let i = 0; i < 7; i += 1) g.lineStyle(1, 0x4d8a98, .18).lineBetween(0, 480 + i * 18, 1000, 480 + i * 18);
     this.add.rectangle(500, 300, 1000, 600, 0x020912, .22);
   }
 
@@ -74,7 +59,7 @@ export class ModeSelectScene extends Phaser.Scene {
     const bg = this.add.rectangle(x, y, 390, 300, 0x0b1d2b, .96).setStrokeStyle(2, accent);
     this.add.rectangle(x, y - 116, 390, 4, accent, 1);
     this.add.circle(x, y - 55, 33, accent, .14).setStrokeStyle(2, accent, .9);
-    if (title.includes('CAMPAIGN')) {
+    if (title === 'CAMPAIGN') {
       const map = this.add.graphics();
       map.lineStyle(9, 0x625440, 1).beginPath().moveTo(x - 95, y - 55).lineTo(x - 35, y - 55).lineTo(x - 35, y - 87).lineTo(x + 35, y - 87).lineTo(x + 35, y - 28).lineTo(x + 95, y - 28).strokePath();
       map.lineStyle(2, accent, .8).beginPath().moveTo(x - 95, y - 55).lineTo(x - 35, y - 55).lineTo(x - 35, y - 87).lineTo(x + 35, y - 87).lineTo(x + 35, y - 28).lineTo(x + 95, y - 28).strokePath();
@@ -94,10 +79,9 @@ export class ModeSelectScene extends Phaser.Scene {
     bg.setInteractive({ useHandCursor: true }).on('pointerdown', callback);
   }
 
-  makeButton(x, y, width, height, label, primary, callback) {
-    const color = primary ? 0xd7ad62 : 0x1c394c;
-    const button = this.add.rectangle(x, y, width, height, color).setStrokeStyle(1, primary ? 0xf1d39a : 0x7795a4).setInteractive({ useHandCursor: true });
-    this.add.text(x, y, label, { fontSize: '11px', color: primary ? '#101a20' : '#edf3f6', fontStyle: 'bold', letterSpacing: 1 }).setOrigin(.5);
-    button.on('pointerdown', callback);
+  makeButton(x, y, width, height, label, callback) {
+    const bg = this.add.rectangle(x, y, width, height, 0x1b394b).setStrokeStyle(1, 0x7795a4).setInteractive({ useHandCursor: true });
+    this.add.text(x, y, label, { fontSize: '10px', color: '#edf3f6', fontStyle: 'bold' }).setOrigin(.5);
+    bg.on('pointerdown', callback);
   }
 }
