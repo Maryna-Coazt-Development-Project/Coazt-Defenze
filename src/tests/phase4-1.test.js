@@ -7,7 +7,7 @@ import { selectNearestTarget } from '../game/systems/targetingSystem.js';
 import { createWavePlan } from '../game/systems/waveDirector.js';
 import { canAffordTower, createTowerState, getUpgradeCost, upgradeTower, specialiseTower, getSellRefund, getTowerStats } from '../game/systems/towerSystem.js';
 
-test('all four Phase 4B tower families are active and have distinct roles',()=>{assert.deepEqual(ACTIVE_TOWER_IDS,['marksman','artillery','arcane','barracks','frost','tesla']);assert.equal(new Set(ACTIVE_TOWER_IDS.map(id=>TOWER_DEFINITIONS[id].role)).size,6);});
+test('all six tower families are active and have distinct roles',()=>{assert.deepEqual(ACTIVE_TOWER_IDS,['marksman','artillery','arcane','barracks','frost','tesla']);assert.equal(new Set(ACTIVE_TOWER_IDS.map(id=>TOWER_DEFINITIONS[id].role)).size,6);});
 test('tower purchase affordability respects available credits',()=>{assert.equal(canAffordTower(60,'marksman'),true);assert.equal(canAffordTower(59,'marksman'),false);assert.equal(canAffordTower(1000,'unknown'),false);});
 test('upgrade progression records total spending and stops at level three',()=>{let t=createTowerState('marksman',10,20);assert.equal(getUpgradeCost(t),48);t=upgradeTower(t);assert.equal(t.level,2);assert.equal(t.totalSpent,108);assert.equal(getUpgradeCost(t),75);t=upgradeTower(t);assert.equal(t.level,3);assert.equal(upgradeTower(t),null);});
 test('each family offers two exclusive specialisations at level two',()=>{for(const id of ACTIVE_TOWER_IDS){const t=upgradeTower(createTowerState(id,0,0));assert.equal(TOWER_SPECIALISATIONS[id].length,2);assert.equal(specialiseTower(t,TOWER_SPECIALISATIONS[id][0].id).level,3);assert.equal(specialiseTower(t,'invalid'),null);}});
