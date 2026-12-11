@@ -9,6 +9,8 @@ import { calculateDamage } from '../systems/combatMath.js';
 import { createTowerState, canAffordTower, getUpgradeCost, upgradeTower, specialiseTower, getTowerStats, getSellRefund } from '../systems/towerSystem.js';
 import { getTouchTargetSize } from '../systems/viewport.js';
 import { recordProgressEvent } from '../systems/progression.js';
+import { getDifficulty } from '../systems/difficulty.js';
+import { shouldShowTutorial, markTutorialSeen } from '../systems/tutorial.js';
 
 const W = 1000;
 const H = 600;
@@ -26,8 +28,9 @@ export class PlayScene extends Phaser.Scene {
   }
 
   create() {
-    this.credits = this.battlefield.baseCredits;
-    this.lives = this.battlefield.baseLives;
+    this.difficulty = getDifficulty();
+    this.credits = this.battlefield.baseCredits + this.difficulty.creditBonus;
+    this.lives = this.battlefield.baseLives + this.difficulty.livesBonus;
     this.score = 0;
     this.wave = 0;
     this.wavePlan = null;
@@ -48,6 +51,7 @@ export class PlayScene extends Phaser.Scene {
     this.makePads();
     if (this.resumeRequested) this.restoreSavedGame();
     this.refreshHud();
+    if (shouldShowTutorial()) this.showTutorial();
     this.setNotice(this.mode === 'campaign'
       ? `${this.battlefield.title.toUpperCase()} · PREPARE YOUR DEFENCES`
       : 'ENDLESS FRONTIER · SURVIVE AS LONG AS POSSIBLE');
@@ -459,7 +463,7 @@ export class PlayScene extends Phaser.Scene {
     const x = position?.x ?? startX;
     const y = position?.y ?? startY;
     const scale = this.wavePlan?.healthScale || 1;
-    const healthScale = isBoss ? scale * 1.65 : scale;
+    const healthScale = (isBoss ? scale * 1.65 : scale) * (this.difficulty?.healthMultiplier || 1);
     const hp = Math.max(1, Math.ceil(definition.health * healthScale));
     const enemy = {
       typeId, definition, x, y,
@@ -760,7 +764,8 @@ export class PlayScene extends Phaser.Scene {
   completeWave() {
     this.waveActive = false;
     recordProgressEvent({ type: 'wave-cleared', wave: this.wave, mode: this.mode });
-    this.credits += this.wavePlan.reward;
+    const waveReward = Math.round(this.wavePlan.reward * (this.difficulty?.rewardMultiplier || 1));
+    this.credits += waveReward;
     this.refreshHud();
     if (this.mode === 'campaign' && this.wave >= this.battlefield.waves) {
       this.showVictory();
@@ -768,7 +773,7 @@ export class PlayScene extends Phaser.Scene {
     }
     this.waveButtonText.setText(`START WAVE ${this.wave + 1}`);
     this.waveButton.setFillStyle(0xd7ad62);
-    this.setNotice(`WAVE ${this.wave} CLEARED · +${this.wavePlan.reward} GOLD · PREPARE THE NEXT DEFENCE`);
+    this.setNotice(`WAVE ${this.wave} CLEARED · +${waveReward} GOLD · PREPARE THE NEXT DEFENCE`);
   }
 
   refreshHud() {
@@ -781,6 +786,17 @@ export class PlayScene extends Phaser.Scene {
 
   setNotice(text) {
     if (this.notice?.active) this.notice.setText(text);
+  }
+
+  showTutorial() {
+    const overlay = this.add.container(W / 2, H / 2).setDepth(90);
+    const backdrop = this.add.rectangle(0, 0, W, H, 0x020912, .78).setInteractive();
+    const card = this.add.rectangle(0, 0, 540, 330, 0x0b1d2b, .99).setStrokeStyle(2, 0xd7ad62);
+    const title = this.add.text(0, -125, 'FIELD MANUAL', { fontSize: '24px', color: '#e7c887', fontStyle: 'bold' }).setOrigin(.5);
+    const instructions = this.add.text(-225, -75, '1. Tap an empty build pad to choose a tower.\\n\\n2. Select a tower between waves to upgrade, specialise, or sell it.\\n\\n3. Press START WAVE when your defences are ready.\\n\\n4. Match tower damage types to enemy armour and air units.', { fontSize: '13px', color: '#edf3f6', lineSpacing: 5, wordWrap: { width: 450 } });
+    const close = this.add.text(0, 125, 'UNDERSTOOD · DEPLOY', { fontSize: '12px', color: '#101a20', backgroundColor: '#d7ad62', padding: { x: 22, y: 12 }, fontStyle: 'bold' }).setOrigin(.5).setInteractive({ useHandCursor: true });
+    close.on('pointerdown', () => { markTutorialSeen(); overlay.destroy(); });
+    overlay.add([backdrop, card, title, instructions, close]);
   }
 
   togglePause() {
