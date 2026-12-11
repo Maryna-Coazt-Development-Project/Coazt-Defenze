@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { GAME_SAVE_KEY, createGameSaveStore } from '../systems/gameSave.js';
+import { GAME_SAVE_KEY, createGameSaveStore } from '../game/systems/gameSave.js';
 
 function memoryStorage() {
   const values = new Map();
@@ -30,6 +30,7 @@ test('game save persists and reloads a complete preparation snapshot', () => {
 test('game save rejects malformed snapshots', () => {
   const store = createGameSaveStore(memoryStorage());
   assert.equal(store.save({ ...snapshot, credits: -1 }), false);
+  assert.equal(store.save({ ...snapshot, towers: [{ ...snapshot.towers[0], level: 4 }] }), false);
   assert.equal(store.get(), null);
 });
 
