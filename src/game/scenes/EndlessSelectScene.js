@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { attachAdaptiveViewport } from '../systems/viewport.js';
 import { ENDLESS_MAPS } from '../data/campaigns.js';
 import { getProgressSnapshot } from '../systems/progression.js';
 import { getDifficulty, setDifficulty, DIFFICULTIES } from '../systems/difficulty.js';
@@ -7,6 +8,7 @@ export class EndlessSelectScene extends Phaser.Scene {
   constructor() { super('EndlessSelectScene'); }
 
   create() {
+    attachAdaptiveViewport(this);
     const g = this.add.graphics();
     g.fillGradientStyle(0x071522, 0x0c2938, 0x174456, 0x071522, 1).fillRect(0, 0, 1000, 600);
     this.add.text(500, 52, 'ENDLESS FRONTIERS', { fontSize: '27px', color: '#f1f5f7', fontStyle: 'bold', letterSpacing: 2 }).setOrigin(.5);
