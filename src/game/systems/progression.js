@@ -85,3 +85,15 @@ const progressStore = createProgressStore();
 export const getProgressSnapshot = () => progressStore.get();
 export const recordProgressEvent = event => progressStore.record(event);
 export const clearProgress = () => progressStore.clear();
+
+export function isTowerUnlocked(towerId, snapshot = getProgressSnapshot()) {
+  if (towerId === 'frost') return snapshot.wavesCleared >= 3;
+  if (towerId === 'tesla') return snapshot.bossesDefeated >= 1;
+  return ['marksman', 'artillery', 'arcane', 'barracks'].includes(towerId);
+}
+
+export function getTowerUnlockRequirement(towerId) {
+  if (towerId === 'frost') return 'Clear 3 waves';
+  if (towerId === 'tesla') return 'Defeat a boss';
+  return null;
+}
