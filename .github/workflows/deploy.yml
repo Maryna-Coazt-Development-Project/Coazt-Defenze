@@ -1,4 +1,5 @@
 name: Deploy Coazt Defenze to GitHub Pages
+# Pull requests validate tests and build; only non-PR runs publish Pages.
 
 on:
   push:
