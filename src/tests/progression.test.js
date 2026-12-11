@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ACHIEVEMENTS, PROGRESS_KEY, createProgressStore } from '../game/systems/progression.js';
+import { ACHIEVEMENTS, PROGRESS_KEY, createProgressStore, isTowerUnlocked, getTowerUnlockRequirement } from '../game/systems/progression.js';
 
 function memoryStorage() {
   const values = new Map();
@@ -54,4 +54,17 @@ test('progress remains available in memory when browser storage is unavailable',
   store.record({ type: 'enemy-killed' });
   assert.equal(store.get().totalKills, 1);
   assert.equal(ACHIEVEMENTS.length, 7);
+});
+
+test('advanced towers unlock only after their progression milestones', () => {
+  const store = createProgressStore(memoryStorage());
+  assert.equal(isTowerUnlocked('marksman', store.get()), true);
+  assert.equal(isTowerUnlocked('frost', store.get()), false);
+  assert.equal(getTowerUnlockRequirement('frost'), 'Clear 3 waves');
+  assert.equal(isTowerUnlocked('tesla', store.get()), false);
+  for (let wave = 1; wave <= 3; wave += 1) store.record({ type: 'wave-cleared', wave, mode: 'campaign' });
+  assert.equal(isTowerUnlocked('frost', store.get()), true);
+  assert.equal(isTowerUnlocked('tesla', store.get()), false);
+  store.record({ type: 'enemy-killed', boss: true });
+  assert.equal(isTowerUnlocked('tesla', store.get()), true);
 });
