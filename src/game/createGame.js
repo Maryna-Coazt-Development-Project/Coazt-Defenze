@@ -25,7 +25,9 @@ export function createGame() {
     render: { antialias: true, pixelArt: false, roundPixels: true, powerPreference: 'high-performance' },
     input: { activePointers: 3, smoothFactor: 0 },
     scale: {
-      mode: Phaser.Scale.FIT,
+      // EXPAND fills the parent while preserving the logical world's ratio.
+      // Scene adapters reveal additional world space around the legacy canvas.
+      mode: Phaser.Scale.EXPAND,
       autoCenter: Phaser.Scale.CENTER_BOTH,
       width: GAME_WIDTH,
       height: GAME_HEIGHT
