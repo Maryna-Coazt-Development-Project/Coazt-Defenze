@@ -11,6 +11,7 @@ import { getTouchTargetSize } from '../systems/viewport.js';
 import { recordProgressEvent } from '../systems/progression.js';
 import { getDifficulty } from '../systems/difficulty.js';
 import { shouldShowTutorial, markTutorialSeen } from '../systems/tutorial.js';
+import { playCue } from '../systems/audio.js';
 
 const W = 1000;
 const H = 600;
@@ -303,6 +304,7 @@ export class PlayScene extends Phaser.Scene {
       return;
     }
     this.credits -= definition.cost;
+    this.playAudioCue('build');
     pad.built = true;
     [pad.ring, pad.core, pad.plus, pad.zone].forEach(object => object?.destroy());
     const tower = createTowerState(typeId, pad.x, pad.y);
@@ -445,6 +447,7 @@ export class PlayScene extends Phaser.Scene {
     if (this.mode === 'campaign' && this.wave >= this.battlefield.waves) return;
     this.clearPanel();
     this.wave += 1;
+    this.playAudioCue('wave');
     this.wavePlan = createWavePlan(this.wave, this.mode, this.campaignId);
     this.spawnQueue = buildSpawnQueue(this.wavePlan);
     this.spawnTimer = .55;
@@ -763,6 +766,7 @@ export class PlayScene extends Phaser.Scene {
 
   completeWave() {
     this.waveActive = false;
+    this.playAudioCue('clear');
     recordProgressEvent({ type: 'wave-cleared', wave: this.wave, mode: this.mode });
     const waveReward = Math.round(this.wavePlan.reward * (this.difficulty?.rewardMultiplier || 1));
     this.credits += waveReward;
@@ -782,6 +786,10 @@ export class PlayScene extends Phaser.Scene {
     this.hCredits?.setText(`GOLD ${this.credits}`);
     this.hLives?.setText(`BASE ${this.lives}`);
     if (this.waveButtonText && !this.waveActive && !this.ended) this.waveButtonText.setText(`START WAVE ${this.wave + 1}`);
+  }
+
+  playAudioCue(cue) {
+    return playCue(this.sound, cue);
   }
 
   setNotice(text) {
@@ -836,6 +844,7 @@ export class PlayScene extends Phaser.Scene {
 
   showDefeat() {
     if (this.ended) return;
+    this.playAudioCue('defeat');
     this.ended = true;
     this.waveActive = false;
     clearGameSave();
@@ -847,6 +856,7 @@ export class PlayScene extends Phaser.Scene {
 
   showVictory() {
     if (this.ended) return;
+    this.playAudioCue('victory');
     recordProgressEvent({ type: 'campaign-completed', campaignId: this.campaignId });
     clearGameSave();
     this.ended = true;
