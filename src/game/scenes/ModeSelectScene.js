@@ -14,10 +14,10 @@ export class ModeSelectScene extends Phaser.Scene {
       fontSize: '13px', color: '#b9cbd4'
     }).setOrigin(.5);
 
-    this.makeModeCard(270, 320, 'CAMPAIGN MODE', 'Five handcrafted battlefields.\nEach operation has 10 waves.\nWave 5: mass assault. Wave 10: boss.', 0xd7ad62, () => {
+    this.makeModeCard(270, 350, 'CAMPAIGN MODE', 'Five handcrafted battlefields.\nEach operation has 10 waves.\nWave 5: mass assault. Wave 10: boss.', 0xd7ad62, () => {
       this.scene.start('CampaignSelectScene');
     });
-    this.makeModeCard(730, 320, 'ENDLESS MODE', 'One frontier. No final wave.\nEnemy pressure keeps increasing.\nFace a boss every 10 waves.', 0x79b8c8, () => {
+    this.makeModeCard(730, 350, 'ENDLESS MODE', 'One frontier. No final wave.\nEnemy pressure keeps increasing.\nFace a boss every 10 waves.', 0x79b8c8, () => {
       this.scene.start('PlayScene', { accessMode: 'guest', mode: 'endless' });
     });
 
