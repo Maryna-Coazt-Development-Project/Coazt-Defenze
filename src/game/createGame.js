@@ -1,7 +1,9 @@
 import Phaser from 'phaser';
 import { MainMenuScene } from './scenes/MainMenuScene.js';
 import { ModeSelectScene } from './scenes/ModeSelectScene.js';
-import { ProgressionCampaignSelectScene } from './scenes/ProgressionCampaignSelectScene.js';
+import { CampaignMapScene } from './scenes/CampaignMapScene.js';
+import { MissionBriefingScene } from './scenes/MissionBriefingScene.js';
+import { EndlessSelectScene } from './scenes/EndlessSelectScene.js';
 import { EnhancedPlayScene } from './scenes/EnhancedPlayScene.js';
 
 const GAME_WIDTH = 1000;
@@ -28,6 +30,6 @@ export function createGame() {
       width: GAME_WIDTH,
       height: GAME_HEIGHT
     },
-    scene: [MainMenuScene, ModeSelectScene, ProgressionCampaignSelectScene, EnhancedPlayScene]
+    scene: [MainMenuScene, ModeSelectScene, CampaignMapScene, MissionBriefingScene, EndlessSelectScene, EnhancedPlayScene]
   });
 }
