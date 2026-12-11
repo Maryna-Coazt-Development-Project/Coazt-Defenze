@@ -47,7 +47,9 @@ export function createIdentityPanel(scene, x, y, width, height, options = {}) {
 /** Standard pointer/touch button with shared visual feedback and hit sizing. */
 export function createIdentityButton(scene, x, y, width, label, callback, options = {}) {
   const accent = toColor(options.accent, COAZT_THEME.colors.gold);
-  const height = Math.max(options.height || COAZT_THEME.geometry.buttonHeight, options.touch ? 48 : 0);
+  const profile = scene.registry?.get('viewportProfile');
+  const touchHeight = options.touch ? (profile?.touchTarget || 48) / Math.max(0.5, profile?.scale || 1) : 0;
+  const height = Math.max(options.height || COAZT_THEME.geometry.buttonHeight, touchHeight);
   const fill = toColor(options.fill, accent);
   const textColor = options.textColor || (options.darkText === false ? '#edf3f6' : '#14232b');
   const container = scene.add.container(x, y);
