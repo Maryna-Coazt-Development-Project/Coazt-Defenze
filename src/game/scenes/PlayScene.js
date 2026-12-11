@@ -5,7 +5,7 @@ import { ENEMY_DEFINITIONS } from '../data/enemies.js';
 import { getBattlefield, CAMPAIGNS } from '../data/campaigns.js';
 import { selectNearestTarget } from '../systems/targetingSystem.js';
 import { createWavePlan, buildSpawnQueue } from '../systems/waveDirector.js';
-import { calculateDamage } from '../systems/combatMath.js';
+import { calculateDamage, isTargetable } from '../systems/combatMath.js';
 import { createTowerState, canAffordTower, getUpgradeCost, upgradeTower, specialiseTower, getTowerStats, getSellRefund } from '../systems/towerSystem.js';
 import { recordProgressEvent, isTowerUnlocked, getTowerUnlockRequirement } from '../systems/progression.js';
 import { getDifficulty } from '../systems/difficulty.js';
@@ -762,7 +762,7 @@ export class PlayScene extends Phaser.Scene {
           const radius = Math.max(40, stats.splashRadius || 62);
           const blast = this.add.circle(target.x, target.y, radius * .45, 0xe3a15d, .3).setStrokeStyle(2, 0xf5d5a0, .75).setDepth(25);
           this.tweens.add({ targets: blast, scale: 1.6, alpha: 0, duration: 260, onComplete: () => blast.destroy() });
-          this.enemies.filter(enemy => enemy.alive && Math.hypot(enemy.x - target.x, enemy.y - target.y) <= radius)
+          this.enemies.filter(enemy => enemy.alive && isTargetable(definition, enemy.definition) && Math.hypot(enemy.x - target.x, enemy.y - target.y) <= radius)
             .forEach(enemy => this.hitEnemy(enemy, tower, stats.damage, definition.damageType));
         } else if (tower.typeId === 'tesla') {
           this.hitEnemy(target, tower, stats.damage, definition.damageType);
