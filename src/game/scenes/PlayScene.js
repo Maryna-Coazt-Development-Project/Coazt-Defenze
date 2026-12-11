@@ -13,6 +13,7 @@ import { getDifficulty } from '../systems/difficulty.js';
 import { shouldShowTutorial, markTutorialSeen } from '../systems/tutorial.js';
 import { playCue } from '../systems/audio.js';
 import { getBattlefieldProfile, getWeatherForWave, getHazardEffectAt, getBattlefieldRoute } from '../systems/battlefieldEffects.js';
+import { applyCastleBreach } from '../systems/castleSystem.js';
 
 const W = 1000;
 const H = 600;
@@ -644,7 +645,12 @@ export class PlayScene extends Phaser.Scene {
       }
       if (enemy.pathIndex >= enemyPath.length) {
         this.removeEnemy(enemy);
-        this.lives = Math.max(0, this.lives - (enemy.isBoss ? 4 : enemy.isMiniBoss ? 2 : 1));
+        const breach = applyCastleBreach(
+          { ...(this.castleState || {}), lives: this.lives },
+          enemy.isBoss ? 4 : enemy.isMiniBoss ? 2 : 1
+        );
+        this.lives = breach.lives;
+        if (this.castleState) this.castleState = { ...this.castleState, ...breach };
         this.refreshHud();
         if (this.lives <= 0) this.showDefeat();
         continue;

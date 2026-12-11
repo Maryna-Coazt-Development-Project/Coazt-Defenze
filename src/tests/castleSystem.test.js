@@ -23,7 +23,10 @@ test('castle upgrades add lives to the current remaining life count', () => {
   assert.deepEqual(upgraded, { tier: 2, lives: 5, maxLives: 8 });
 });
 
-test('normal breach removes one life while boss breach ends the game immediately', () => {
+test('regular, mini-boss, and major-boss breaches apply their runtime life penalties', () => {
   assert.deepEqual(applyCastleBreach(createCastleState()), { tier: 1, lives: 4, maxLives: 5, defeated: false });
-  assert.deepEqual(applyCastleBreach(createCastleState(), true), { tier: 1, lives: 0, maxLives: 5, defeated: true });
+  assert.deepEqual(applyCastleBreach(createCastleState(), 2), { tier: 1, lives: 3, maxLives: 5, defeated: false });
+  assert.deepEqual(applyCastleBreach(createCastleState(), 4), { tier: 1, lives: 1, maxLives: 5, defeated: false });
+  assert.deepEqual(applyCastleBreach({ ...createCastleState(), lives: 3 }, 4), { tier: 1, lives: 0, maxLives: 5, defeated: true });
+  assert.deepEqual(applyCastleBreach(createCastleState(), true), { tier: 1, lives: 1, maxLives: 5, defeated: false });
 });
