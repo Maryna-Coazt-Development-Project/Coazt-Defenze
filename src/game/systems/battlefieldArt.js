@@ -38,7 +38,7 @@ function isClear(point, battlefield) {
     if (pointSegmentDistance(point, path[index - 1], path[index]) < 43) return false;
   }
   if ((battlefield.pads || []).some(([x, y]) => Math.hypot(point.x - x, point.y - y) < 36)) return false;
-  if ((battlefield.scenery || []).some(([, x, y, scale = 1]) => Math.hypot(point.x - x, point.y - y) < 28 * scale)) return false;
+  if ((battlefield.scenery || []).some(([, x, y, scale = 1]) => Math.hypot(point.x - x, point.y - y) < 30 * scale)) return false;
   return true;
 }
 
