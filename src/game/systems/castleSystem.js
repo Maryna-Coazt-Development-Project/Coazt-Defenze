@@ -16,10 +16,12 @@ export function getCastleUpgradeCost(state) {
 export function upgradeCastle(state) {
   if (!state || state.tier >= 3) return null;
   const next = CASTLE_TIERS[state.tier + 1];
+  const bonusLives = state.bonusLives || 0;
   return {
     tier: next.tier,
-    maxLives: next.maxLives + (state.bonusLives || 0),
-    lives: Math.min(next.maxLives + (state.bonusLives || 0), Math.max(0, state.lives) + next.addedLives)
+    maxLives: next.maxLives + bonusLives,
+    lives: Math.min(next.maxLives + bonusLives, Math.max(0, state.lives) + next.addedLives),
+    ...(state.bonusLives !== undefined ? { bonusLives: state.bonusLives } : {})
   };
 }
 
