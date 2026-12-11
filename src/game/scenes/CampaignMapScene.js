@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { attachSceneIdentity } from '../systems/designSystem.js';
 import { attachAdaptiveViewport } from '../systems/viewport.js';
 import { CAMPAIGNS } from '../data/campaigns.js';
 import { getCampaignProgress } from '../systems/campaignProgression.js';
@@ -12,6 +13,7 @@ export class CampaignMapScene extends Phaser.Scene {
 
   create() {
     attachAdaptiveViewport(this);
+    attachSceneIdentity(this);
     this.progress = getCampaignProgress();
     this.drawWorld();
     this.add.text(48, 35, 'THE FRONTIER CAMPAIGN', {
@@ -152,8 +154,11 @@ export class CampaignMapScene extends Phaser.Scene {
   }
 
   makeButton(x, y, width, height, label, callback) {
-    const bg = this.add.rectangle(x, y, width, height, 0x193849).setStrokeStyle(1, 0x7795a4).setInteractive({ useHandCursor: true });
-    this.add.text(x, y, label, { fontSize: '10px', color: '#edf3f6', fontStyle: 'bold' }).setOrigin(.5);
-    bg.on('pointerdown', callback);
+    const button = createIdentityButton(this, x, y, width, label, callback, {
+      height, fill: 0x193849, accent: 0x7795a4, darkText: false,
+      textColor: '#edf3f6', fontSize: '10px',
+      touch: this.registry.get('viewportProfile')?.inputMode === 'touch'
+    });
+    return button.container;
   }
 }
