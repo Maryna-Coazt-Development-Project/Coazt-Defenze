@@ -4,7 +4,6 @@ import { getTowerVisualProfile } from '../data/towerVisuals.js';
 import { getTowerStats, getUpgradeCost, specialiseTower, getSellRefund } from '../systems/towerSystem.js';
 import { createCastleState, getCastleUpgradeCost, upgradeCastle } from '../systems/castleSystem.js';
 import { completeCampaign } from '../systems/campaignProgression.js';
-import { clearGameSave } from '../systems/gameSave.js';
 
 export class EnhancedPlayScene extends PlayScene {
   constructor() { super(); }
