@@ -56,8 +56,10 @@ export function createIdentityButton(scene, x, y, width, label, callback, option
   const surface = scene.add.rectangle(0, 0, width, height, fill, 1)
     .setStrokeStyle(1, toColor(options.stroke, accent), 0.95)
     .setInteractive({ useHandCursor: true });
+  const baseFontSize = Number.parseFloat(options.fontSize || '11px') || 11;
+  const fontScale = options.touch ? 1 / Math.max(0.65, profile?.scale || 1) : 1;
   const text = scene.add.text(0, 0, label, {
-    fontSize: options.fontSize || '11px', color: textColor, fontStyle: 'bold',
+    fontSize: `${Math.round(baseFontSize * fontScale)}px`, color: textColor, fontStyle: 'bold',
     letterSpacing: options.letterSpacing ?? 0.7, align: 'center',
     wordWrap: { width: width - 18 }
   }).setOrigin(0.5);
