@@ -9,7 +9,7 @@ import { calculateDamage, isTargetable } from '../systems/combatMath.js';
 import { getEnemyDefensiveStats, getSpawnHealthScale } from '../systems/enemyScaling.js';
 import { createTowerState, canAffordTower, getUpgradeCost, upgradeTower, specialiseTower, getTowerStats, getSellRefund } from '../systems/towerSystem.js';
 import { recordProgressEvent, isTowerUnlocked, getTowerUnlockRequirement } from '../systems/progression.js';
-import { getDifficulty } from '../systems/difficulty.js';
+import { getDifficulty, setDifficulty } from '../systems/difficulty.js';
 import { shouldShowTutorial, markTutorialSeen } from '../systems/tutorial.js';
 import { playCue } from '../systems/audio.js';
 import { getBattlefieldProfile, getWeatherForWave, getHazardEffectAt, getBattlefieldRoute } from '../systems/battlefieldEffects.js';
@@ -27,6 +27,10 @@ export class PlayScene extends Phaser.Scene {
     this.mode = data?.mode === 'endless' ? 'endless' : 'campaign';
     this.campaignId = data?.campaignId || (this.mode === 'endless' ? 'endless-frontier' : 'campaign-1');
     this.resumeRequested = Boolean(data?.resume);
+    const savedGame = this.resumeRequested ? getGameSave() : null;
+    if (savedGame && savedGame.mode === this.mode && savedGame.campaignId === this.campaignId && savedGame.difficultyId) {
+      setDifficulty(savedGame.difficultyId);
+    }
     this.battlefield = getBattlefield(this.mode, this.campaignId);
   }
 
@@ -103,6 +107,7 @@ export class PlayScene extends Phaser.Scene {
       version: 1,
       mode: this.mode,
       campaignId: this.campaignId,
+      difficultyId: this.difficulty.id,
       credits: this.credits,
       lives: this.lives,
       score: this.score,
