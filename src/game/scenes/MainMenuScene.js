@@ -226,6 +226,6 @@ export class MainMenuScene extends Phaser.Scene {
     }).setOrigin(.5);
     bg.on('pointerover', () => { bg.setAlpha(.86); text.setScale(1.025); });
     bg.on('pointerout', () => { bg.setAlpha(1); text.setScale(1); });
-    bg.on('pointerdown', callback);
+    bg.on('pointerdown', () => { playCue(this.sound, 'ui'); callback(); });
   }
 }
