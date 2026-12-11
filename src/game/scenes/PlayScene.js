@@ -6,6 +6,7 @@ import { getBattlefield, CAMPAIGNS } from '../data/campaigns.js';
 import { selectNearestTarget } from '../systems/targetingSystem.js';
 import { createWavePlan, buildSpawnQueue } from '../systems/waveDirector.js';
 import { calculateDamage, isTargetable } from '../systems/combatMath.js';
+import { getEnemyDefensiveStats } from '../systems/enemyScaling.js';
 import { createTowerState, canAffordTower, getUpgradeCost, upgradeTower, specialiseTower, getTowerStats, getSellRefund } from '../systems/towerSystem.js';
 import { recordProgressEvent, isTowerUnlocked, getTowerUnlockRequirement } from '../systems/progression.js';
 import { getDifficulty } from '../systems/difficulty.js';
@@ -498,6 +499,7 @@ export class PlayScene extends Phaser.Scene {
     const scale = this.wavePlan?.healthScale || 1;
     const healthScale = (isBoss ? scale * 1.65 : isMiniBoss ? scale * 1.3 : scale) * (this.difficulty?.healthMultiplier || 1);
     const hp = Math.max(1, Math.ceil(definition.health * healthScale));
+    const defensiveStats = getEnemyDefensiveStats(definition, healthScale);
     const enemy = {
       typeId, definition, x, y,
       hp, maxHp: hp,
@@ -511,7 +513,9 @@ export class PlayScene extends Phaser.Scene {
       bossAbilityTimer: isMiniBoss ? 5 : 6,
       supportTimer: 1.4,
       regenTimer: 1.1,
-      shieldHp: definition.shield || 0,
+      shieldHp: defensiveStats.shieldHp,
+      regenAmount: defensiveStats.regenAmount,
+      healAmount: defensiveStats.healAmount,
       raiderAbilityTimer: 3,
       slowTimer: 0,
       hazardTimer: 0,
@@ -662,7 +666,7 @@ export class PlayScene extends Phaser.Scene {
       enemy.regenTimer -= dt;
       if (enemy.regenTimer <= 0) {
         enemy.regenTimer = enemy.definition.regenCooldown;
-        enemy.hp = Math.min(enemy.maxHp, enemy.hp + enemy.definition.regenAmount);
+        enemy.hp = Math.min(enemy.maxHp, enemy.hp + enemy.regenAmount);
         this.positionEnemyVisual(enemy, enemy.visual);
       }
     }
@@ -672,7 +676,7 @@ export class PlayScene extends Phaser.Scene {
         enemy.supportTimer = 1.4;
         this.enemies.forEach(ally => {
           if (ally !== enemy && ally.alive && Math.hypot(ally.x - enemy.x, ally.y - enemy.y) <= enemy.definition.healRadius) {
-            ally.hp = Math.min(ally.maxHp, ally.hp + enemy.definition.healAmount);
+            ally.hp = Math.min(ally.maxHp, ally.hp + enemy.healAmount);
             this.positionEnemyVisual(ally, ally.visual);
           }
         });
