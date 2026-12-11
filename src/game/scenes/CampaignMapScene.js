@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { attachAdaptiveViewport } from '../systems/viewport.js';
 import { CAMPAIGNS } from '../data/campaigns.js';
 import { getCampaignProgress } from '../systems/campaignProgression.js';
 
@@ -10,6 +11,7 @@ export class CampaignMapScene extends Phaser.Scene {
   constructor() { super('CampaignMapScene'); }
 
   create() {
+    attachAdaptiveViewport(this);
     this.progress = getCampaignProgress();
     this.drawWorld();
     this.add.text(48, 35, 'THE FRONTIER CAMPAIGN', {
