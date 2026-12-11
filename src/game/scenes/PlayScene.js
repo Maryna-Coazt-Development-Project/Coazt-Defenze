@@ -12,6 +12,7 @@ import { recordProgressEvent, isTowerUnlocked, getTowerUnlockRequirement } from 
 import { getDifficulty } from '../systems/difficulty.js';
 import { shouldShowTutorial, markTutorialSeen } from '../systems/tutorial.js';
 import { playCue } from '../systems/audio.js';
+import { getBattlefieldProfile, getWeatherForWave, getHazardEffectAt } from '../systems/battlefieldEffects.js';
 
 const W = 1000;
 const H = 600;
@@ -46,6 +47,8 @@ export class PlayScene extends Phaser.Scene {
     this.panelObjects = [];
     this.pauseObjects = [];
     this.path = this.battlefield.path;
+    this.environment = getBattlefieldProfile(this.battlefield);
+    this.weather = getWeatherForWave(this.environment, 1);
 
     this.drawBattlefield();
     this.makeHud();
@@ -149,6 +152,12 @@ export class PlayScene extends Phaser.Scene {
     this.path.forEach((point, index) => index === 0 ? g.moveTo(point[0], point[1]) : g.lineTo(point[0], point[1]));
     g.strokePath();
 
+    this.environment.hazards.forEach(hazard => {
+      g.fillStyle(hazard.color, .18).fillCircle(hazard.x, hazard.y, hazard.radius);
+      g.lineStyle(2, hazard.color, .78).strokeCircle(hazard.x, hazard.y, hazard.radius);
+      g.lineStyle(1, 0xf3e7c7, .45).strokeCircle(hazard.x, hazard.y, hazard.radius - 7);
+    });
+    this.weatherOverlay = this.add.rectangle(W / 2, 300, W, 480, this.weather.tint, this.weather.alpha).setDepth(2);
     g.fillStyle(0xd7ad62, 1).fillCircle(this.path[0][0] + 22, this.path[0][1], 13);
     g.fillStyle(0x172630, 1).fillCircle(this.path[0][0] + 22, this.path[0][1], 6);
     this.drawCommandBase(g);
@@ -458,10 +467,12 @@ export class PlayScene extends Phaser.Scene {
     this.wavePlan = createWavePlan(this.wave, this.mode, this.campaignId);
     this.spawnQueue = buildSpawnQueue(this.wavePlan);
     this.spawnTimer = .55;
+    this.weather = getWeatherForWave(this.environment, this.wave);
+    this.weatherOverlay?.setFillStyle(this.weather.tint, this.weather.alpha);
     this.waveActive = true;
     this.waveButtonText.setText('WAVE ACTIVE');
     this.waveButton.setFillStyle(0x344554);
-    this.setNotice(`${this.wavePlan.eventLabel}  ·  ${this.wavePlan.count} HOSTILES INBOUND`);
+    this.setNotice(`${this.wavePlan.eventLabel}  ·  ${this.weather.label}  ·  ${this.wavePlan.count} HOSTILES INBOUND`);
     this.refreshHud();
   }
 
@@ -489,6 +500,7 @@ export class PlayScene extends Phaser.Scene {
       shieldHp: definition.shield || 0,
       raiderAbilityTimer: 3,
       slowTimer: 0,
+      hazardTimer: 0,
       speedBoostTimer: 0,
       armorBoostTimer: 0,
       blockedBy: null,
@@ -579,7 +591,17 @@ export class PlayScene extends Phaser.Scene {
       if (enemy.blockedBy && enemy.blockedBy.blockedEnemy === enemy) continue;
       if (enemy.blockedBy) enemy.blockedBy = null;
 
-      let distanceLeft = enemy.speed * (enemy.slowTimer > 0 ? .58 : 1) * (enemy.speedBoostTimer > 0 ? 1.35 : 1) * dt;
+      const hazardEffect = getHazardEffectAt(this.environment.hazards, enemy.x, enemy.y);
+      if (hazardEffect.damage > 0) {
+        enemy.hazardTimer -= dt;
+        if (enemy.hazardTimer <= 0) {
+          enemy.hazardTimer = .8;
+          enemy.hp -= hazardEffect.damage;
+          if (enemy.hp <= 0) { this.defeatEnemy(enemy); continue; }
+          this.positionEnemyVisual(enemy, enemy.visual);
+        }
+      }
+      let distanceLeft = enemy.speed * (this.weather?.speedMultiplier || 1) * hazardEffect.slowMultiplier * (enemy.slowTimer > 0 ? .58 : 1) * (enemy.speedBoostTimer > 0 ? 1.35 : 1) * dt;
       enemy.slowTimer = Math.max(0, enemy.slowTimer - dt);
       enemy.speedBoostTimer = Math.max(0, enemy.speedBoostTimer - dt);
       enemy.armorBoostTimer = Math.max(0, enemy.armorBoostTimer - dt);
@@ -678,7 +700,8 @@ export class PlayScene extends Phaser.Scene {
         this.updateBarracks(tower, stats);
         continue;
       }
-      const target = selectNearestTarget(tower, this.enemies, { ...definition, range: stats.range }, ENEMY_DEFINITIONS);
+      const weatherRange = stats.range * (this.weather?.rangeMultiplier || 1);
+      const target = selectNearestTarget(tower, this.enemies, { ...definition, range: weatherRange }, ENEMY_DEFINITIONS);
       if (!target) continue;
       tower.visual.barrel.rotation = Phaser.Math.Angle.Between(tower.x, tower.y, target.x, target.y);
       if (tower.cool <= 0) this.fireTower(tower, target, stats, definition);
@@ -754,13 +777,16 @@ export class PlayScene extends Phaser.Scene {
     }
     enemy.hp -= remainingDamage;
     this.positionEnemyVisual(enemy, enemy.visual);
-    if (enemy.hp <= 0) {
-      recordProgressEvent({ type: 'enemy-killed', boss: enemy.isBoss });
-      this.score += enemy.definition.score;
-      this.credits += enemy.definition.reward;
-      this.removeEnemy(enemy);
-      this.refreshHud();
-    }
+    if (enemy.hp <= 0) this.defeatEnemy(enemy);
+  }
+
+  defeatEnemy(enemy) {
+    if (!enemy?.alive) return;
+    recordProgressEvent({ type: 'enemy-killed', boss: enemy.isBoss });
+    this.score += enemy.definition.score;
+    this.credits += enemy.definition.reward;
+    this.removeEnemy(enemy);
+    this.refreshHud();
   }
 
   removeEnemy(enemy) {
