@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { getDifficulty, setDifficulty, DIFFICULTIES } from '../systems/difficulty.js';
 
 export class ModeSelectScene extends Phaser.Scene {
   constructor() { super('ModeSelectScene'); }
@@ -13,15 +14,46 @@ export class ModeSelectScene extends Phaser.Scene {
       fontSize: '13px', color: '#b9cbd4'
     }).setOrigin(.5);
 
-    this.makeModeCard(270, 320, 'CAMPAIGN MODE', 'Five handcrafted battlefields.\nEach operation has 10 waves.\nWave 5: mass assault. Wave 10: boss.', 0xd7ad62, () => {
+    this.add.text(500, 145, 'DIFFICULTY', { fontSize: '10px', color: '#d7ad62', fontStyle: 'bold' }).setOrigin(.5);
+    const selectedDifficulty = getDifficulty().id;
+    ['easy', 'normal', 'hard'].forEach((id, index) => {
+      const option = DIFFICULTIES[id];
+      const x = 390 + index * 110;
+      const button = this.add.rectangle(x, 170, 100, 30, selectedDifficulty === id ? 0xd7ad62 : 0x1b394b).setStrokeStyle(1, 0x7795a4).setInteractive({ useHandCursor: true });
+      this.add.text(x, 170, option.label.toUpperCase(), { fontSize: '10px', color: selectedDifficulty === id ? '#101a20' : '#edf3f6', fontStyle: 'bold' }).setOrigin(.5);
+      button.on('pointerdown', () => { setDifficulty(id); this.scene.restart(); });
+    });
+
+    this.makeModeCard(270, 350, 'CAMPAIGN MODE', 'Five handcrafted battlefields.\nEach operation has 10 waves.\nWave 5: mass assault. Wave 10: boss.', 0xd7ad62, () => {
       this.scene.start('CampaignSelectScene');
     });
-    this.makeModeCard(730, 320, 'ENDLESS MODE', 'One frontier. No final wave.\nEnemy pressure keeps increasing.\nFace a boss every 10 waves.', 0x79b8c8, () => {
-      this.scene.start('PlayScene', { accessMode: 'guest', mode: 'endless' });
-    });
+    this.makeModeCard(730, 350, 'ENDLESS MODE', 'Three unique frontiers. No final wave.\nEnemy pressure keeps increasing.\nFace a boss every 10 waves.', 0x79b8c8, () => this.showEndlessMaps());
 
     this.makeButton(500, 548, 180, 42, 'BACK TO TITLE', false, () => this.scene.start('MainMenuScene'));
     this.input.keyboard?.once('keydown-ESC', () => this.scene.start('MainMenuScene'));
+  }
+
+  showEndlessMaps() {
+    const panel = this.add.container(500, 300).setDepth(80);
+    panel.add(this.add.rectangle(0, 0, 1000, 600, 0x020912, .82).setInteractive());
+    panel.add(this.add.rectangle(0, 0, 620, 360, 0x0b1d2b, .99).setStrokeStyle(2, 0xd7ad62));
+    panel.add(this.add.text(0, -135, 'CHOOSE YOUR FRONTIER', { fontSize: '22px', color: '#e7c887', fontStyle: 'bold' }).setOrigin(.5));
+    const maps = [
+      { id: 'endless-frontier', title: 'STORMFRONT FRONTIER', detail: 'Coastal battlefield' },
+      { id: 'endless-dunes', title: 'SUNSCAR EXPANSE', detail: 'Desert battlefield' },
+      { id: 'endless-frost', title: 'FROSTBOUND RIDGE', detail: 'Frozen battlefield' }
+    ];
+    maps.forEach((map, index) => {
+      const y = -65 + index * 72;
+      const button = this.add.rectangle(0, y, 440, 56, 0x1b394b).setStrokeStyle(1, 0x7795a4).setInteractive({ useHandCursor: true });
+      const label = this.add.text(0, y - 7, map.title, { fontSize: '12px', color: '#edf3f6', fontStyle: 'bold' }).setOrigin(.5);
+      const detail = this.add.text(0, y + 12, map.detail, { fontSize: '9px', color: '#a9c0ca' }).setOrigin(.5);
+      button.on('pointerdown', () => this.scene.start('PlayScene', { accessMode: 'guest', mode: 'endless', campaignId: map.id }));
+      panel.add([button, label, detail]);
+    });
+    const close = this.add.text(0, 145, 'BACK', { fontSize: '11px', color: '#edf3f6', backgroundColor: '#334b5b', padding: { x: 24, y: 9 }, fontStyle: 'bold' }).setOrigin(.5).setInteractive({ useHandCursor: true });
+    close.on('pointerdown', () => panel.destroy());
+    panel.add(close);
   }
 
   drawBackdrop() {

@@ -8,6 +8,10 @@ import { createWavePlan, buildSpawnQueue } from '../systems/waveDirector.js';
 import { calculateDamage } from '../systems/combatMath.js';
 import { createTowerState, canAffordTower, getUpgradeCost, upgradeTower, specialiseTower, getTowerStats, getSellRefund } from '../systems/towerSystem.js';
 import { getTouchTargetSize } from '../systems/viewport.js';
+import { recordProgressEvent, isTowerUnlocked, getTowerUnlockRequirement } from '../systems/progression.js';
+import { getDifficulty } from '../systems/difficulty.js';
+import { shouldShowTutorial, markTutorialSeen } from '../systems/tutorial.js';
+import { playCue } from '../systems/audio.js';
 
 const W = 1000;
 const H = 600;
@@ -19,14 +23,15 @@ export class PlayScene extends Phaser.Scene {
   init(data) {
     this.accessMode = data?.accessMode || 'guest';
     this.mode = data?.mode === 'endless' ? 'endless' : 'campaign';
-    this.campaignId = data?.campaignId || 'campaign-1';
+    this.campaignId = data?.campaignId || (this.mode === 'endless' ? 'endless-frontier' : 'campaign-1');
     this.resumeRequested = Boolean(data?.resume);
     this.battlefield = getBattlefield(this.mode, this.campaignId);
   }
 
   create() {
-    this.credits = this.battlefield.baseCredits;
-    this.lives = this.battlefield.baseLives;
+    this.difficulty = getDifficulty();
+    this.credits = this.battlefield.baseCredits + this.difficulty.creditBonus;
+    this.lives = this.battlefield.baseLives + this.difficulty.livesBonus;
     this.score = 0;
     this.wave = 0;
     this.wavePlan = null;
@@ -47,6 +52,7 @@ export class PlayScene extends Phaser.Scene {
     this.makePads();
     if (this.resumeRequested) this.restoreSavedGame();
     this.refreshHud();
+    if (shouldShowTutorial()) this.showTutorial();
     this.setNotice(this.mode === 'campaign'
       ? `${this.battlefield.title.toUpperCase()} · PREPARE YOUR DEFENCES`
       : 'ENDLESS FRONTIER · SURVIVE AS LONG AS POSSIBLE');
@@ -276,28 +282,36 @@ export class PlayScene extends Phaser.Scene {
   openBuildMenu(pad) {
     if (this.ended || this.isPaused || this.waveActive || pad.built) return;
     this.clearPanel();
-    this.panelBox(600, 310, 300);
-    this.panelText(500, 174, 'SELECT A DEFENCE TOWER', { fontSize: '18px', color: '#e7c887', backgroundColor: '#102638', fontStyle: 'bold' });
+    this.panelBox(650, 390, 300);
+    this.panelText(500, 115, 'SELECT A DEFENCE TOWER', { fontSize: '18px', color: '#e7c887', backgroundColor: '#102638', fontStyle: 'bold' });
     TOWER_IDS.forEach((id, index) => {
       const definition = TOWER_DEFINITIONS[id];
+      const unlocked = isTowerUnlocked(id);
+      const requirement = getTowerUnlockRequirement(id);
       const x = index % 2 === 0 ? 350 : 650;
-      const y = index < 2 ? 250 : 355;
-      const canBuy = canAffordTower(this.credits, id);
+      const y = 195 + Math.floor(index / 2) * 90;
+      const canBuy = unlocked && canAffordTower(this.credits, id);
+      const detail = unlocked ? `${definition.role}\nDMG ${definition.damage}  ·  RANGE ${definition.range}` : `LOCKED · ${requirement}`;
       this.panelButton(x, y, 260, 82,
-        `${definition.name.toUpperCase()}  ·  ${definition.cost} GOLD\n${definition.role}\nDMG ${definition.damage}  ·  RANGE ${definition.range}`,
-        () => this.buildTower(pad, id), canBuy ? 0x1c4050 : 0x303941, canBuy ? '#edf3fa' : '#8f9ba2');
+        `${definition.name.toUpperCase()}  ·  ${unlocked ? definition.cost + ' GOLD' : 'LOCKED'}\n${detail}`,
+        () => { if (unlocked) this.buildTower(pad, id); }, canBuy ? 0x1c4050 : 0x303941, canBuy ? '#edf3fa' : '#8f9ba2');
     });
-    this.panelButton(500, 435, 140, 34, 'CLOSE', () => this.clearPanel(), 0x5a4034);
+    this.panelButton(500, 455, 140, 34, 'CLOSE', () => this.clearPanel(), 0x5a4034);
   }
 
   buildTower(pad, typeId) {
     if (!pad || pad.built || this.ended || this.isPaused || this.waveActive) return;
     const definition = TOWER_DEFINITIONS[typeId];
+    if (!isTowerUnlocked(typeId)) {
+      this.setNotice(`TOWER LOCKED · ${getTowerUnlockRequirement(typeId) || 'UNAVAILABLE'}`);
+      return;
+    }
     if (!canAffordTower(this.credits, typeId)) {
       this.setNotice('NOT ENOUGH GOLD');
       return;
     }
     this.credits -= definition.cost;
+    this.playAudioCue('build');
     pad.built = true;
     [pad.ring, pad.core, pad.plus, pad.zone].forEach(object => object?.destroy());
     const tower = createTowerState(typeId, pad.x, pad.y);
@@ -306,6 +320,7 @@ export class PlayScene extends Phaser.Scene {
     tower.blockedEnemy = null;
     tower.visual = this.drawTower(tower);
     this.turrets.push(tower);
+    recordProgressEvent({ type: 'tower-built', towerId: typeId });
     this.clearPanel();
     this.setNotice(`${definition.name.toUpperCase()} DEPLOYED`);
     this.refreshHud();
@@ -327,6 +342,14 @@ export class PlayScene extends Phaser.Scene {
       roof.fillStyle(0x6d5140, 1).fillRoundedRect(-15, -13, 30, 9, 3);
       detail.lineStyle(2, 0xf2c08b, .9).strokeCircle(0, -1, 7);
       detail.fillStyle(0x3b3029, 1).fillCircle(0, -1, 3);
+    } else if (tower.typeId === 'frost') {
+      roof.fillStyle(0x3b7386, 1).fillTriangle(-16, -13, 0, -34, 16, -13);
+      detail.fillStyle(0xbceefa, .95).fillPoints([{x:0,y:-27},{x:7,y:-5},{x:0,y:5},{x:-7,y:-5}], true);
+      detail.lineStyle(2, 0xc8f4ff, .8).strokeCircle(0, -5, 13);
+    } else if (tower.typeId === 'tesla') {
+      roof.fillStyle(0x6c5b32, 1).fillRect(-12, -13, 24, 8);
+      detail.lineStyle(3, 0xffe79b, .95).lineBetween(0, -30, -7, -14).lineBetween(-7, -14, 7, -6).lineBetween(7, -6, 0, 8);
+      detail.fillStyle(0xf6dc83, 1).fillCircle(0, -28, 5);
     } else if (tower.typeId === 'arcane') {
       roof.fillStyle(0x51447c, 1).fillTriangle(-16, -13, 0, -33, 16, -13);
       detail.fillStyle(0xc7b8ff, .95).fillPoints([{x:0,y:-23},{x:8,y:-5},{x:0,y:5},{x:-8,y:-5}], true);
@@ -431,6 +454,7 @@ export class PlayScene extends Phaser.Scene {
     if (this.mode === 'campaign' && this.wave >= this.battlefield.waves) return;
     this.clearPanel();
     this.wave += 1;
+    this.playAudioCue('wave');
     this.wavePlan = createWavePlan(this.wave, this.mode, this.campaignId);
     this.spawnQueue = buildSpawnQueue(this.wavePlan);
     this.spawnTimer = .55;
@@ -449,7 +473,7 @@ export class PlayScene extends Phaser.Scene {
     const x = position?.x ?? startX;
     const y = position?.y ?? startY;
     const scale = this.wavePlan?.healthScale || 1;
-    const healthScale = isBoss ? scale * 1.65 : scale;
+    const healthScale = (isBoss ? scale * 1.65 : scale) * (this.difficulty?.healthMultiplier || 1);
     const hp = Math.max(1, Math.ceil(definition.health * healthScale));
     const enemy = {
       typeId, definition, x, y,
@@ -461,6 +485,8 @@ export class PlayScene extends Phaser.Scene {
       summoned,
       bossAbilityTimer: 6,
       supportTimer: 1.4,
+      regenTimer: 1.1,
+      shieldHp: definition.shield || 0,
       raiderAbilityTimer: 3,
       slowTimer: 0,
       speedBoostTimer: 0,
@@ -493,6 +519,13 @@ export class PlayScene extends Phaser.Scene {
     } else if (enemy.typeId === 'flyer') {
       detail.lineStyle(3, 0xd6c7f3, .9).lineBetween(-18, 0, -7, -4).lineBetween(18, 0, 7, -4);
       detail.fillStyle(0xe6def8, 1).fillTriangle(-5, 7, 0, -10, 6, 7);
+    } else if (enemy.typeId === 'shieldbearer') {
+      detail.lineStyle(3, 0xc9edf4, .95).strokeCircle(0, 0, radius + 5);
+      detail.fillStyle(0xd4e9ef, .9).fillRect(-3, -7, 6, 14);
+    } else if (enemy.typeId === 'regenerator') {
+      detail.lineStyle(2, 0xe4f2d5, .9).strokeCircle(0, 0, radius - 3);
+      detail.fillStyle(0xe4f2d5, 1).fillRect(-2, -7, 4, 14);
+      detail.fillRect(-7, -2, 14, 4);
     } else if (enemy.typeId === 'support') {
       detail.lineStyle(3, 0xe2f1d9, 1).lineBetween(-7, 0, 7, 0).lineBetween(0, -7, 0, 7);
     } else {
@@ -584,6 +617,14 @@ export class PlayScene extends Phaser.Scene {
         enemy.raiderAbilityTimer = enemy.definition.burstCooldown;
         enemy.speedBoostTimer = enemy.definition.burstDuration;
         this.setNotice('RAIDER · SPRINT BURST');
+      }
+    }
+    if (enemy.typeId === 'regenerator') {
+      enemy.regenTimer -= dt;
+      if (enemy.regenTimer <= 0) {
+        enemy.regenTimer = enemy.definition.regenCooldown;
+        enemy.hp = Math.min(enemy.maxHp, enemy.hp + enemy.definition.regenAmount);
+        this.positionEnemyVisual(enemy, enemy.visual);
       }
     }
     if (enemy.typeId === 'support') {
@@ -683,9 +724,19 @@ export class PlayScene extends Phaser.Scene {
           this.tweens.add({ targets: blast, scale: 1.6, alpha: 0, duration: 260, onComplete: () => blast.destroy() });
           this.enemies.filter(enemy => enemy.alive && Math.hypot(enemy.x - target.x, enemy.y - target.y) <= radius)
             .forEach(enemy => this.hitEnemy(enemy, tower, stats.damage, definition.damageType));
+        } else if (tower.typeId === 'tesla') {
+          this.hitEnemy(target, tower, stats.damage, definition.damageType);
+          const chainCount = stats.chainCount || definition.chainCount || 2;
+          const chained = this.enemies.filter(enemy => enemy !== target && enemy.alive && Math.hypot(enemy.x - target.x, enemy.y - target.y) <= 86)
+            .sort((a, b) => Math.hypot(a.x - target.x, a.y - target.y) - Math.hypot(b.x - target.x, b.y - target.y)).slice(0, chainCount);
+          chained.forEach(enemy => {
+            const arc = this.add.line(0, 0, target.x, target.y, enemy.x, enemy.y, 0xf6dc83, .9).setLineWidth(2).setDepth(27);
+            this.time.delayedCall(110, () => arc.destroy());
+            this.hitEnemy(enemy, tower, stats.damage * (definition.chainDamage || .65), definition.damageType);
+          });
         } else {
           this.hitEnemy(target, tower, stats.damage, definition.damageType);
-          if (stats.slow && target.alive) target.slowTimer = 2.2;
+          if (stats.slow && target.alive) target.slowTimer = stats.slowDuration || 2.2;
         }
       }
     });
@@ -695,9 +746,16 @@ export class PlayScene extends Phaser.Scene {
     if (!enemy?.alive) return;
     const armor = enemy.definition.armor + (enemy.armorBoostTimer > 0 ? 4 : 0);
     const dealt = calculateDamage({ baseDamage: damage, armor, resistance: enemy.definition.magicResistance, damageType });
-    enemy.hp -= Math.max(.25, dealt);
+    let remainingDamage = Math.max(.25, dealt);
+    if (enemy.shieldHp > 0) {
+      const absorbed = Math.min(enemy.shieldHp, remainingDamage);
+      enemy.shieldHp -= absorbed;
+      remainingDamage -= absorbed;
+    }
+    enemy.hp -= remainingDamage;
     this.positionEnemyVisual(enemy, enemy.visual);
     if (enemy.hp <= 0) {
+      recordProgressEvent({ type: 'enemy-killed', boss: enemy.isBoss });
       this.score += enemy.definition.score;
       this.credits += enemy.definition.reward;
       this.removeEnemy(enemy);
@@ -715,7 +773,10 @@ export class PlayScene extends Phaser.Scene {
 
   completeWave() {
     this.waveActive = false;
-    this.credits += this.wavePlan.reward;
+    this.playAudioCue('clear');
+    recordProgressEvent({ type: 'wave-cleared', wave: this.wave, mode: this.mode });
+    const waveReward = Math.round(this.wavePlan.reward * (this.difficulty?.rewardMultiplier || 1));
+    this.credits += waveReward;
     this.refreshHud();
     if (this.mode === 'campaign' && this.wave >= this.battlefield.waves) {
       this.showVictory();
@@ -723,7 +784,7 @@ export class PlayScene extends Phaser.Scene {
     }
     this.waveButtonText.setText(`START WAVE ${this.wave + 1}`);
     this.waveButton.setFillStyle(0xd7ad62);
-    this.setNotice(`WAVE ${this.wave} CLEARED · +${this.wavePlan.reward} GOLD · PREPARE THE NEXT DEFENCE`);
+    this.setNotice(`WAVE ${this.wave} CLEARED · +${waveReward} GOLD · PREPARE THE NEXT DEFENCE`);
   }
 
   refreshHud() {
@@ -734,8 +795,23 @@ export class PlayScene extends Phaser.Scene {
     if (this.waveButtonText && !this.waveActive && !this.ended) this.waveButtonText.setText(`START WAVE ${this.wave + 1}`);
   }
 
+  playAudioCue(cue) {
+    return playCue(this.sound, cue);
+  }
+
   setNotice(text) {
     if (this.notice?.active) this.notice.setText(text);
+  }
+
+  showTutorial() {
+    const overlay = this.add.container(W / 2, H / 2).setDepth(90);
+    const backdrop = this.add.rectangle(0, 0, W, H, 0x020912, .78).setInteractive();
+    const card = this.add.rectangle(0, 0, 540, 330, 0x0b1d2b, .99).setStrokeStyle(2, 0xd7ad62);
+    const title = this.add.text(0, -125, 'FIELD MANUAL', { fontSize: '24px', color: '#e7c887', fontStyle: 'bold' }).setOrigin(.5);
+    const instructions = this.add.text(-225, -75, '1. Tap an empty build pad to choose a tower.\\n\\n2. Select a tower between waves to upgrade, specialise, or sell it.\\n\\n3. Press START WAVE when your defences are ready.\\n\\n4. Match tower damage types to enemy armour and air units.', { fontSize: '13px', color: '#edf3f6', lineSpacing: 5, wordWrap: { width: 450 } });
+    const close = this.add.text(0, 125, 'UNDERSTOOD · DEPLOY', { fontSize: '12px', color: '#101a20', backgroundColor: '#d7ad62', padding: { x: 22, y: 12 }, fontStyle: 'bold' }).setOrigin(.5).setInteractive({ useHandCursor: true });
+    close.on('pointerdown', () => { markTutorialSeen(); overlay.destroy(); });
+    overlay.add([backdrop, card, title, instructions, close]);
   }
 
   togglePause() {
@@ -775,6 +851,7 @@ export class PlayScene extends Phaser.Scene {
 
   showDefeat() {
     if (this.ended) return;
+    this.playAudioCue('defeat');
     this.ended = true;
     this.waveActive = false;
     clearGameSave();
@@ -786,6 +863,8 @@ export class PlayScene extends Phaser.Scene {
 
   showVictory() {
     if (this.ended) return;
+    this.playAudioCue('victory');
+    recordProgressEvent({ type: 'campaign-completed', campaignId: this.campaignId });
     clearGameSave();
     this.ended = true;
     const next = CAMPAIGNS.find(campaign => campaign.number === this.battlefield.number + 1);

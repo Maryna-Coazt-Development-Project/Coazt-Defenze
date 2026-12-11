@@ -17,6 +17,8 @@ export class EnhancedPlayScene extends PlayScene {
     this.castleArcherCooldown = 0;
     this._frameDelta = 1 / 60;
     super.create();
+    const bonusLives = this.difficulty?.livesBonus || 0;
+    this.castleState = { ...this.castleState, bonusLives, maxLives: Math.max(1, this.castleState.maxLives + bonusLives), lives: Math.max(1, this.castleState.lives + bonusLives) };
     this.lives = this.castleState.lives;
     this.refreshHud();
     this.addCastleButton();
