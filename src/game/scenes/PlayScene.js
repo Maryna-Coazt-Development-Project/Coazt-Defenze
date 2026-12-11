@@ -436,8 +436,14 @@ export class PlayScene extends Phaser.Scene {
   }
 
   specialise(tower, specialisationId) {
+    const cost = getUpgradeCost(tower);
+    if (cost === null || this.credits < cost) {
+      this.setNotice('NOT ENOUGH GOLD TO SPECIALISE');
+      return;
+    }
     const next = specialiseTower(tower, specialisationId);
     if (!next) return;
+    this.credits -= cost;
     Object.assign(tower, next);
     this.playAudioCue('upgrade');
     this.clearPanel();
