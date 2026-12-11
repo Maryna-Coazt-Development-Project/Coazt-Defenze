@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { hasGameSave, getGameSave } from '../systems/gameSave.js';
 import { getProgressSnapshot, ACHIEVEMENTS } from '../systems/progression.js';
+import { getAudioSettings, updateAudioSettings, playCue } from '../systems/audio.js';
 
 export class MainMenuScene extends Phaser.Scene {
   constructor() { super('MainMenuScene'); }
@@ -57,6 +58,7 @@ export class MainMenuScene extends Phaser.Scene {
       });
     }
     this.makeButton(60, 548, 190, 36, 'ACHIEVEMENTS', false, () => this.showAchievements());
+    this.makeButton(265, 548, 190, 36, 'AUDIO SETTINGS', false, () => this.showAudioSettings());
     this.add.text(60, 516, 'CAMPAIGN  ·  ENDLESS  ·  FOUR TOWER CLASSES', {
       fontSize: '9px', color: '#c7d4d8', letterSpacing: 1.15
     });
@@ -66,6 +68,54 @@ export class MainMenuScene extends Phaser.Scene {
 
     this.input.keyboard?.on('keydown-ENTER', () => this.scene.start('ModeSelectScene'));
     this.input.keyboard?.on('keydown-SPACE', () => this.scene.start('ModeSelectScene'));
+  }
+
+  showAudioSettings() {
+    const panel = this.add.container(500, 300).setDepth(110);
+    const backdrop = this.add.rectangle(0, 0, 1000, 600, 0x020912, .84).setInteractive();
+    const card = this.add.rectangle(0, 0, 560, 430, 0x0b1d2b, .99).setStrokeStyle(2, 0xd8b477);
+    const title = this.add.text(0, -180, 'AUDIO SETTINGS', { fontSize: '23px', color: '#e7c887', fontStyle: 'bold' }).setOrigin(.5);
+    const subtitle = this.add.text(0, -145, 'Changes are saved automatically.', { fontSize: '11px', color: '#b6c9d1' }).setOrigin(.5);
+    panel.add([backdrop, card, title, subtitle]);
+
+    const rows = [
+      ['master', 'MASTER VOLUME'],
+      ['music', 'MUSIC VOLUME'],
+      ['effects', 'SOUND EFFECTS'],
+      ['ambient', 'AMBIENT AUDIO']
+    ];
+    const values = getAudioSettings();
+    const controls = new Map();
+    rows.forEach(([key, label], index) => {
+      const y = -82 + index * 62;
+      const name = this.add.text(-205, y, label, { fontSize: '12px', color: '#edf3f6', fontStyle: 'bold' }).setOrigin(0, .5);
+      const value = this.add.text(165, y, Math.round(values[key] * 100) + '%', { fontSize: '13px', color: '#e7c887', fontStyle: 'bold' }).setOrigin(1, .5);
+      const minus = this.add.text(45, y, '−', { fontSize: '22px', color: '#edf3f6', backgroundColor: '#29465a', padding: { x: 12, y: 3 } }).setOrigin(.5).setInteractive({ useHandCursor: true });
+      const plus = this.add.text(205, y, '+', { fontSize: '22px', color: '#edf3f6', backgroundColor: '#29465a', padding: { x: 12, y: 3 } }).setOrigin(.5).setInteractive({ useHandCursor: true });
+      const refresh = () => {
+        const current = getAudioSettings()[key];
+        value.setText(Math.round(current * 100) + '%');
+      };
+      minus.on('pointerdown', () => { updateAudioSettings({ [key]: Math.max(0, getAudioSettings()[key] - .1) }); refresh(); playCue(this.sound, 'ui'); });
+      plus.on('pointerdown', () => { updateAudioSettings({ [key]: Math.min(1, getAudioSettings()[key] + .1) }); refresh(); playCue(this.sound, 'ui'); });
+      controls.set(key, { value, refresh });
+      panel.add([name, value, minus, plus]);
+    });
+
+    const mute = this.add.text(0, 135, values.muted ? 'UNMUTE ALL AUDIO' : 'MUTE ALL AUDIO', {
+      fontSize: '12px', color: '#101a20', backgroundColor: '#d8b477',
+      padding: { x: 22, y: 10 }, fontStyle: 'bold'
+    }).setOrigin(.5).setInteractive({ useHandCursor: true });
+    mute.on('pointerdown', () => {
+      const next = updateAudioSettings({ muted: !getAudioSettings().muted });
+      mute.setText(next.muted ? 'UNMUTE ALL AUDIO' : 'MUTE ALL AUDIO');
+    });
+    const close = this.add.text(0, 190, 'CLOSE', {
+      fontSize: '12px', color: '#edf3f6', backgroundColor: '#29465a',
+      padding: { x: 28, y: 9 }, fontStyle: 'bold'
+    }).setOrigin(.5).setInteractive({ useHandCursor: true });
+    close.on('pointerdown', () => panel.destroy());
+    panel.add([mute, close]);
   }
 
   showAchievements() {
@@ -176,6 +226,6 @@ export class MainMenuScene extends Phaser.Scene {
     }).setOrigin(.5);
     bg.on('pointerover', () => { bg.setAlpha(.86); text.setScale(1.025); });
     bg.on('pointerout', () => { bg.setAlpha(1); text.setScale(1); });
-    bg.on('pointerdown', callback);
+    bg.on('pointerdown', () => { playCue(this.sound, 'ui'); callback(); });
   }
 }

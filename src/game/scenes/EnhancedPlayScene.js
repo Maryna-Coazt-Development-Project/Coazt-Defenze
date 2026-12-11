@@ -124,6 +124,7 @@ export class EnhancedPlayScene extends PlayScene {
       return;
     }
     this.credits -= cost;
+    this.playAudioCue('upgrade');
     this.castleState = upgradeCastle({ ...this.castleState, lives: this.lives });
     this.lives = this.castleState.lives;
     this.clearPanel();
