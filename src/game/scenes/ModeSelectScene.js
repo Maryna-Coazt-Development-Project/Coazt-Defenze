@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { attachSceneIdentity } from '../systems/designSystem.js';
 import { attachAdaptiveViewport } from '../systems/viewport.js';
 import { getDifficulty, setDifficulty, DIFFICULTIES } from '../systems/difficulty.js';
 import { hasGameSave, getGameSave } from '../systems/gameSave.js';
@@ -8,6 +9,7 @@ export class ModeSelectScene extends Phaser.Scene {
 
   create() {
     attachAdaptiveViewport(this);
+    attachSceneIdentity(this);
     this.drawBackdrop();
     this.add.text(500, 62, 'CHOOSE YOUR OPERATION', {
       fontSize: '28px', color: '#f1f5f7', fontStyle: 'bold', letterSpacing: 2
@@ -82,8 +84,11 @@ export class ModeSelectScene extends Phaser.Scene {
   }
 
   makeButton(x, y, width, height, label, callback) {
-    const bg = this.add.rectangle(x, y, width, height, 0x1b394b).setStrokeStyle(1, 0x7795a4).setInteractive({ useHandCursor: true });
-    this.add.text(x, y, label, { fontSize: '10px', color: '#edf3f6', fontStyle: 'bold' }).setOrigin(.5);
-    bg.on('pointerdown', callback);
+    const button = createIdentityButton(this, x, y, width, label, callback, {
+      height, fill: 0x193849, accent: 0x7795a4, darkText: false,
+      textColor: '#edf3f6', fontSize: '10px',
+      touch: this.registry.get('viewportProfile')?.inputMode === 'touch'
+    });
+    return button.container;
   }
 }
