@@ -442,6 +442,7 @@ export class PlayScene extends Phaser.Scene {
       summoned,
       bossAbilityTimer: 6,
       supportTimer: 1.4,
+      raiderAbilityTimer: 3,
       slowTimer: 0,
       speedBoostTimer: 0,
       armorBoostTimer: 0,
@@ -558,6 +559,14 @@ export class PlayScene extends Phaser.Scene {
   }
 
   updateEnemyAbilities(enemy, dt) {
+    if (enemy.typeId === 'raider') {
+      enemy.raiderAbilityTimer -= dt;
+      if (enemy.raiderAbilityTimer <= 0) {
+        enemy.raiderAbilityTimer = enemy.definition.burstCooldown;
+        enemy.speedBoostTimer = enemy.definition.burstDuration;
+        this.setNotice('RAIDER · SPRINT BURST');
+      }
+    }
     if (enemy.typeId === 'support') {
       enemy.supportTimer -= dt;
       if (enemy.supportTimer <= 0) {
