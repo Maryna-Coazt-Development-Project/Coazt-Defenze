@@ -7,6 +7,7 @@ import { selectNearestTarget } from '../systems/targetingSystem.js';
 import { createWavePlan, buildSpawnQueue } from '../systems/waveDirector.js';
 import { calculateDamage } from '../systems/combatMath.js';
 import { createTowerState, canAffordTower, getUpgradeCost, upgradeTower, specialiseTower, getTowerStats, getSellRefund } from '../systems/towerSystem.js';
+import { getTouchTargetSize } from '../systems/viewport.js';
 
 const W = 1000;
 const H = 600;
@@ -192,6 +193,22 @@ export class PlayScene extends Phaser.Scene {
     this.add.text(x - 3, y + 54, 'COMMAND BASE', { fontSize: '9px', color: '#f1d9ad', fontStyle: 'bold' }).setOrigin(.5).setDepth(4);
   }
 
+  touchTargetSize(base = 44) {
+    const displayScale = this.scale?.displayScale;
+    const scale = Math.min(displayScale?.x || 1, displayScale?.y || 1);
+    return Math.max(base, getTouchTargetSize(scale));
+  }
+
+  setTouchInteractive(object, width, height) {
+    const hitWidth = Math.max(width, this.touchTargetSize(width));
+    const hitHeight = Math.max(height, this.touchTargetSize(height));
+    object.setInteractive(
+      new Phaser.Geom.Rectangle(-hitWidth / 2, -hitHeight / 2, hitWidth, hitHeight),
+      Phaser.Geom.Rectangle.Contains
+    );
+    return object;
+  }
+
   makeHud() {
     this.add.rectangle(W / 2, 30, W, 60, 0x07111d, .97).setDepth(30);
     this.hTitle = this.add.text(18, 10, this.mode === 'endless' ? 'ENDLESS DEFENCE' : this.battlefield.title.toUpperCase(), { fontSize: '12px', color: '#e7c887', fontStyle: 'bold' }).setDepth(31);
@@ -200,10 +217,10 @@ export class PlayScene extends Phaser.Scene {
     this.hCredits = this.add.text(545, 17, `GOLD ${this.credits}`, { fontSize: '12px', color: '#e7c887', fontStyle: 'bold' }).setDepth(31);
     this.hLives = this.add.text(665, 17, `BASE ${this.lives}`, { fontSize: '12px', color: '#e69b91', fontStyle: 'bold' }).setDepth(31);
 
-    this.waveButton = this.add.rectangle(842, 30, 132, 40, 0xd7ad62).setStrokeStyle(1, 0xf1d39a).setInteractive({ useHandCursor: true }).setDepth(32);
+    this.waveButton = this.setTouchInteractive(this.add.rectangle(842, 30, 132, 40, 0xd7ad62).setStrokeStyle(1, 0xf1d39a), 132, 40).setDepth(32);
     this.waveButtonText = this.add.text(842, 30, 'START WAVE 1', { fontSize: '10px', color: '#101a20', fontStyle: 'bold' }).setOrigin(.5).setDepth(33);
     this.waveButton.on('pointerdown', () => this.startWave());
-    const pause = this.add.rectangle(957, 30, 76, 40, 0x1b3447).setStrokeStyle(1, 0x7995a5).setInteractive({ useHandCursor: true }).setDepth(32);
+    const pause = this.setTouchInteractive(this.add.rectangle(957, 30, 76, 40, 0x1b3447).setStrokeStyle(1, 0x7995a5), 76, 40).setDepth(32);
     this.add.text(957, 30, 'PAUSE', { fontSize: '10px', color: '#edf3f6', fontStyle: 'bold' }).setOrigin(.5).setDepth(33);
     pause.on('pointerdown', () => this.togglePause());
 
@@ -222,7 +239,8 @@ export class PlayScene extends Phaser.Scene {
     pad.ring = this.add.circle(pad.x, pad.y, 20, 0x102b34, .92).setStrokeStyle(2, this.battlefield.palette.accent).setDepth(6);
     pad.core = this.add.circle(pad.x, pad.y, 12, 0x1b3e42, 1).setStrokeStyle(1, 0xb3a071).setDepth(7);
     pad.plus = this.add.text(pad.x, pad.y - 1, '+', { fontSize: '22px', color: '#f1d9ad', fontStyle: 'bold' }).setOrigin(.5).setDepth(8);
-    pad.zone = this.add.zone(pad.x, pad.y, 50, 50).setInteractive({ useHandCursor: true }).setDepth(12);
+    const padHitSize = this.touchTargetSize(50);
+    pad.zone = this.add.zone(pad.x, pad.y, padHitSize, padHitSize).setInteractive({ useHandCursor: true }).setDepth(12);
     pad.zone.on('pointerdown', () => this.openBuildMenu(pad));
   }
 
@@ -245,7 +263,7 @@ export class PlayScene extends Phaser.Scene {
   }
 
   panelButton(x, y, width, height, label, callback, color = 0x25465a, textColor = '#edf3fa') {
-    const button = this.panelObject(this.add.rectangle(x, y, width, height, color).setStrokeStyle(1, 0x8ca9b6).setInteractive({ useHandCursor: true }));
+    const button = this.panelObject(this.setTouchInteractive(this.add.rectangle(x, y, width, height, color).setStrokeStyle(1, 0x8ca9b6), width, height));
     this.panelText(x, y, label, { fontSize: '11px', color: textColor, backgroundColor: 'rgba(0,0,0,0)', fontStyle: 'bold' });
     button.on('pointerdown', callback);
     return button;
@@ -334,7 +352,8 @@ export class PlayScene extends Phaser.Scene {
     if (tower.specialisation) {
       container.add(this.add.star(0, -34, 4, 3, 7, 0xf4d58c));
     }
-    const hitZone = this.add.zone(tower.x, tower.y, 48, 48).setInteractive({ useHandCursor: true }).setDepth(25);
+    const towerHitSize = this.touchTargetSize(48);
+    const hitZone = this.add.zone(tower.x, tower.y, towerHitSize, towerHitSize).setInteractive({ useHandCursor: true }).setDepth(25);
     hitZone.on('pointerdown', () => this.openTowerMenu(tower));
     return { container, barrel, hitZone };
   }
@@ -734,15 +753,15 @@ export class PlayScene extends Phaser.Scene {
     add(this.add.rectangle(W / 2, H / 2, W, H, 0x02080e, .8));
     add(this.add.rectangle(W / 2, H / 2, 400, 270, 0x102638, 1).setStrokeStyle(2, 0xd7ad62));
     add(this.add.text(W / 2, 220, 'BATTLE PAUSED', { fontSize: '27px', color: '#e7c887', fontStyle: 'bold' }).setOrigin(.5));
-    const resume = add(this.add.text(W / 2, 300, 'RESUME BATTLE', { fontSize: '14px', color: '#101a20', backgroundColor: '#d7ad62', padding: { x: 24, y: 12 }, fontStyle: 'bold' }).setOrigin(.5).setInteractive({ useHandCursor: true }));
+    const resume = add(this.setTouchInteractive(this.add.text(W / 2, 300, 'RESUME BATTLE', { fontSize: '14px', color: '#101a20', backgroundColor: '#d7ad62', padding: { x: 24, y: 12 }, fontStyle: 'bold' }).setOrigin(.5), 220, 56));
     resume.on('pointerdown', () => this.closePause());
     const saveLabel = this.waveActive ? 'SAVE AVAILABLE BETWEEN WAVES' : 'SAVE & RETURN TO OPERATIONS';
-    const save = add(this.add.text(W / 2, 355, saveLabel, { fontSize: '12px', color: this.waveActive ? '#82939b' : '#101a20', backgroundColor: this.waveActive ? '#253744' : '#d7ad62', padding: { x: 18, y: 10 }, fontStyle: 'bold' }).setOrigin(.5).setInteractive({ useHandCursor: !this.waveActive }));
+    const save = add(this.setTouchInteractive(this.add.text(W / 2, 355, saveLabel, { fontSize: '12px', color: this.waveActive ? '#82939b' : '#101a20', backgroundColor: this.waveActive ? '#253744' : '#d7ad62', padding: { x: 18, y: 10 }, fontStyle: 'bold' }).setOrigin(.5), 340, 54));
     if (!this.waveActive) save.on('pointerdown', () => {
       if (this.saveCurrentGame()) this.scene.start('ModeSelectScene');
       else this.setNotice('SAVE FAILED · BROWSER STORAGE UNAVAILABLE');
     });
-    const quit = add(this.add.text(W / 2, 415, 'RETURN TO OPERATIONS', { fontSize: '13px', color: '#edf3f6', backgroundColor: '#29465a', padding: { x: 20, y: 11 }, fontStyle: 'bold' }).setOrigin(.5).setInteractive({ useHandCursor: true }));
+    const quit = add(this.setTouchInteractive(this.add.text(W / 2, 415, 'RETURN TO OPERATIONS', { fontSize: '13px', color: '#edf3f6', backgroundColor: '#29465a', padding: { x: 20, y: 11 }, fontStyle: 'bold' }).setOrigin(.5), 300, 54));
     quit.on('pointerdown', () => this.scene.start('ModeSelectScene'));
     this.tweens.pauseAll();
   }
@@ -787,7 +806,7 @@ export class PlayScene extends Phaser.Scene {
     const width = Math.min(210, 560 / count - 18);
     actions.forEach((action, index) => {
       const x = W / 2 + (index - (count - 1) / 2) * (width + 15);
-      const button = this.add.rectangle(x, 355, width, 48, action.primary ? 0xd7ad62 : 0x29465a).setDepth(72).setInteractive({ useHandCursor: true });
+      const button = this.setTouchInteractive(this.add.rectangle(x, 355, width, 48, action.primary ? 0xd7ad62 : 0x29465a).setDepth(72), width, 48);
       this.add.text(x, 355, action.label, { fontSize: '10px', color: action.primary ? '#101a20' : '#edf3f6', fontStyle: 'bold' }).setOrigin(.5).setDepth(73);
       button.on('pointerdown', action.callback);
     });
