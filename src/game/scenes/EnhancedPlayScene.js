@@ -330,7 +330,7 @@ export class EnhancedPlayScene extends PlayScene {
       if (tower.specialisation === 'sniper' || tower.specialisation === 'capacitor') {
         container.add(this.add.line(0, 0, -17, -31, 17, -31, branchColor, .9).setLineWidth(2));
       } else if (tower.specialisation === 'rapid' || tower.specialisation === 'overload') {
-        container.add(this.add.arc(0, -12, 20, 205, 335, false, branchColor, .9).setLineWidth(2));
+        container.add(this.add.arc(0, -12, 20, 205, 335, false).setStrokeStyle(2, branchColor, .9));
       }
     }
     const hitZone = this.add.zone(tower.x, tower.y, 54, 54).setInteractive({ useHandCursor: true }).setDepth(25);
