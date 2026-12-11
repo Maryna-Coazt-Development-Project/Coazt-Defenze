@@ -428,6 +428,7 @@ export class PlayScene extends Phaser.Scene {
     }
     this.credits -= cost;
     Object.assign(tower, upgradeTower(tower));
+    this.playAudioCue('upgrade');
     this.clearPanel();
     this.refreshTowerVisual(tower);
     this.openTowerMenu(tower);
@@ -438,6 +439,7 @@ export class PlayScene extends Phaser.Scene {
     const next = specialiseTower(tower, specialisationId);
     if (!next) return;
     Object.assign(tower, next);
+    this.playAudioCue('upgrade');
     this.clearPanel();
     this.refreshTowerVisual(tower);
     this.openTowerMenu(tower);
@@ -445,6 +447,7 @@ export class PlayScene extends Phaser.Scene {
   }
 
   sellTower(tower) {
+    this.playAudioCue('sell');
     this.credits += getSellRefund(tower);
     tower.visual?.container?.destroy();
     tower.visual?.hitZone?.destroy();
