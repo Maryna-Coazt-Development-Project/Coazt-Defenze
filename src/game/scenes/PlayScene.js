@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { attachSceneIdentity } from '../systems/designSystem.js';
 import { attachAdaptiveViewport } from '../systems/viewport.js';
 import { getGameSave, saveGame, clearGameSave } from '../systems/gameSave.js';
 import { TOWER_DEFINITIONS, TOWER_SPECIALISATIONS } from '../data/towers.js';
@@ -37,6 +38,7 @@ export class PlayScene extends Phaser.Scene {
 
   create() {
     attachAdaptiveViewport(this);
+    attachSceneIdentity(this);
     this.difficulty = getDifficulty();
     this.credits = this.battlefield.baseCredits + this.difficulty.creditBonus;
     this.lives = this.battlefield.baseLives + this.difficulty.livesBonus;
