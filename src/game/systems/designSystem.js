@@ -16,7 +16,7 @@ const toColor = (value, fallback) => Number.isFinite(value) ? value : fallback;
 export function attachSceneIdentity(scene, options = {}) {
   if (!scene?.add?.graphics) return () => {};
   const accent = toColor(options.accent, COAZT_THEME.colors.gold);
-  const graphics = scene.add.graphics().setDepth(-9998);
+  const graphics = scene.add.graphics().setDepth(1);
   graphics.lineStyle(1, accent, 0.2)
     .lineBetween(20, 18, 92, 18).lineBetween(20, 18, 20, 42)
     .lineBetween(908, 18, 980, 18).lineBetween(980, 18, 980, 42)
