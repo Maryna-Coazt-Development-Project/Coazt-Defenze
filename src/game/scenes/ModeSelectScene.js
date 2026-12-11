@@ -37,13 +37,21 @@ export class ModeSelectScene extends Phaser.Scene {
 
   drawDifficulty() {
     const selected = getDifficulty().id;
+    const profile = this.registry.get('viewportProfile');
     ['easy', 'normal', 'hard'].forEach((id, index) => {
       const option = DIFFICULTIES[id];
       const x = 390 + index * 110;
       const active = selected === id;
-      const button = this.add.rectangle(x, 175, 100, 30, active ? 0xd7ad62 : 0x1b394b).setStrokeStyle(1, 0x7795a4).setInteractive({ useHandCursor: true });
-      this.add.text(x, 175, option.label.toUpperCase(), { fontSize: '10px', color: active ? '#101a20' : '#edf3f6', fontStyle: 'bold' }).setOrigin(.5);
-      button.on('pointerdown', () => { setDifficulty(id); this.scene.restart(); });
+      createIdentityButton(this, x, 175, 100, option.label.toUpperCase(), () => {
+        setDifficulty(id);
+        this.scene.restart();
+      }, {
+        height: 30, fill: active ? 0xd7ad62 : 0x1b394b,
+        accent: active ? 0xf0d49b : 0x7795a4,
+        darkText: active, textColor: active ? '#101a20' : '#edf3f6',
+        fontSize: '10px', letterSpacing: 0.4,
+        touch: profile?.inputMode === 'touch'
+      });
     });
   }
 
@@ -75,11 +83,11 @@ export class ModeSelectScene extends Phaser.Scene {
     }
     this.add.text(x, y + 5, title, { fontSize: '20px', color: '#f3f5f6', fontStyle: 'bold', letterSpacing: 1 }).setOrigin(.5);
     this.add.text(x, y + 55, description, { fontSize: '13px', color: '#b8c8d1', align: 'center', lineSpacing: 8 }).setOrigin(.5);
-    const button = this.add.rectangle(x, y + 125, 220, 42, accent).setInteractive({ useHandCursor: true });
-    this.add.text(x, y + 125, 'SELECT MODE', { fontSize: '12px', color: '#101a20', fontStyle: 'bold', letterSpacing: 1 }).setOrigin(.5);
-    button.on('pointerover', () => button.setAlpha(.82));
-    button.on('pointerout', () => button.setAlpha(1));
-    button.on('pointerdown', callback);
+    const profile = this.registry.get('viewportProfile');
+    createIdentityButton(this, x, y + 125, 220, 'SELECT MODE', callback, {
+      height: 42, fill: accent, accent, darkText: true, textColor: '#101a20',
+      fontSize: '12px', letterSpacing: 1, touch: profile?.inputMode === 'touch'
+    });
     bg.setInteractive({ useHandCursor: true }).on('pointerdown', callback);
   }
 
