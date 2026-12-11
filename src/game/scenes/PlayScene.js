@@ -17,6 +17,7 @@ import { playCue } from '../systems/audio.js';
 import { getBattlefieldProfile, getWeatherForWave, getHazardEffectAt, getBattlefieldRoute } from '../systems/battlefieldEffects.js';
 import { applyCastleBreach } from '../systems/castleSystem.js';
 import { generateTerrainDetails, getBattlefieldLegend, getBattlefieldBiomeStyle } from '../systems/battlefieldArt.js';
+import { getCombatHudProgress } from '../systems/combatHud.js';
 
 const W = 1000;
 const H = 600;
