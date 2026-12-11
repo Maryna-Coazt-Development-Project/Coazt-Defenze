@@ -10,7 +10,7 @@ export const TOWER_DEFINITIONS = Object.freeze({
 export const ACTIVE_TOWER_IDS = Object.freeze(Object.keys(TOWER_DEFINITIONS));
 export const TOWER_SPECIALISATIONS = Object.freeze({
   marksman: [{id:'sniper',name:'Sniper',description:'Longer range and powerful shots.',range:1.35,damage:1.8,fireRate:1.15},{id:'rapid',name:'Rapid-fire',description:'Much faster firing speed.',range:1,damage:1.1,fireRate:.48}],
-  artillery: [{id:'explosive',name:'Explosive',description:'Larger blast radius.',range:1,damage:1.15,fireRate:1,splashRadius:1.65},{id:'bombardment',name:'Bombardment',description:'Fires heavier shells more often.',range:1.05,damage:1.55,fireRate:1.18,splashRadius:1.15}],
+  artillery: [{id:'explosive',name:'Explosive',description:'Larger blast radius.',range:1,damage:1.15,fireRate:1,splashRadius:1.65},{id:'bombardment',name:'Bombardment',description:'Fires heavier shells more often.',range:1.05,damage:1.55,fireRate:.9,splashRadius:1.15}],
   arcane: [{id:'disruption',name:'Disruption',description:'Magical hits briefly slow enemies.',range:1.1,damage:1,fireRate:1,slow:true},{id:'high-power',name:'High-power',description:'Stronger magical bolts.',range:1,damage:1.85,fireRate:1.15}],
   barracks: [{id:'heavy',name:'Heavy defenders',description:'Defenders gain more health and damage.',range:1,damage:1.6,fireRate:1.1,defenderHp:1.8},{id:'combat',name:'Combat defenders',description:'Defenders attack faster.',range:1,damage:1.2,fireRate:.65,defenderHp:1.15}],
   frost: [{id:'deep-freeze',name:'Deep Freeze',description:'Longer, stronger slowing effect.',range:1.1,damage:1.15,fireRate:1,slowDuration:3.4},{id:'shatter',name:'Shatter',description:'Higher damage against chilled targets.',range:1,damage:1.65,fireRate:1.1,slowDuration:1.8}],
