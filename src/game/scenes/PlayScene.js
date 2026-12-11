@@ -907,7 +907,7 @@ export class PlayScene extends Phaser.Scene {
     const next = CAMPAIGNS.find(campaign => campaign.number === this.battlefield.number + 1);
     const actions = [];
     if (next) actions.push({ label: 'NEXT CAMPAIGN', callback: () => this.scene.start('PlayScene', { accessMode: this.accessMode, mode: 'campaign', campaignId: next.id }), primary: true });
-    actions.push({ label: 'CAMPAIGN MAP', callback: () => this.scene.start('CampaignSelectScene') });
+    actions.push({ label: 'CAMPAIGN MAP', callback: () => this.scene.start('CampaignMapScene') });
     actions.push({ label: 'MAIN MENU', callback: () => this.scene.start('MainMenuScene') });
     this.showResultPanel('CAMPAIGN COMPLETED', `${this.battlefield.title.toUpperCase()}  ·  SCORE ${this.score}  ·  BASE ${this.lives}`, actions);
   }

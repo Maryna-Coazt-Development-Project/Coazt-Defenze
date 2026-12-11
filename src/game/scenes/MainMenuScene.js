@@ -50,7 +50,7 @@ export class MainMenuScene extends Phaser.Scene {
       fontSize: '12px', color: '#b6c9d1', lineSpacing: 7
     });
 
-    this.makeButton(60, 438, 250, 54, 'DEPLOY  →', true, () => this.scene.start('ModeSelectScene'));
+    this.makeButton(60, 438, 250, 54, 'PLAY  →', true, () => this.scene.start('ModeSelectScene'));
     if (hasGameSave()) {
       this.makeButton(330, 438, 210, 54, 'RESUME SAVED GAME', false, () => {
         const save = getGameSave();
