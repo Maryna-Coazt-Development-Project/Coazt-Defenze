@@ -5,7 +5,7 @@ export const CASTLE_TIERS = Object.freeze({
 });
 
 export function createCastleState() {
-  return { tier: 1, lives: 5, maxLives: 5, bonusLives: 0 };
+  return { tier: 1, lives: 5, maxLives: 5 };
 }
 
 export function getCastleUpgradeCost(state) {
