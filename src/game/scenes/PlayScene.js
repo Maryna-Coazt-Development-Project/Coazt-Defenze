@@ -19,6 +19,7 @@ export class PlayScene extends Phaser.Scene {
     this.accessMode = data?.accessMode || 'guest';
     this.mode = data?.mode === 'endless' ? 'endless' : 'campaign';
     this.campaignId = data?.campaignId || 'campaign-1';
+    this.resumeRequested = Boolean(data?.resume);
     this.battlefield = getBattlefield(this.mode, this.campaignId);
   }
 
@@ -39,7 +40,6 @@ export class PlayScene extends Phaser.Scene {
     this.panelObjects = [];
     this.pauseObjects = [];
     this.path = this.battlefield.path;
-    this.resumeRequested = Boolean(this.scene.settings.data?.resume);
 
     this.drawBattlefield();
     this.makeHud();
