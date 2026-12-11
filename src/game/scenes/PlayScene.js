@@ -23,7 +23,7 @@ export class PlayScene extends Phaser.Scene {
   init(data) {
     this.accessMode = data?.accessMode || 'guest';
     this.mode = data?.mode === 'endless' ? 'endless' : 'campaign';
-    this.campaignId = data?.campaignId || 'campaign-1';
+    this.campaignId = data?.campaignId || (this.mode === 'endless' ? 'endless-frontier' : 'campaign-1');
     this.resumeRequested = Boolean(data?.resume);
     this.battlefield = getBattlefield(this.mode, this.campaignId);
   }
