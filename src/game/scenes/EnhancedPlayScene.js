@@ -91,7 +91,7 @@ export class EnhancedPlayScene extends PlayScene {
 
   addCastleButton() {
     this.hLives?.setX(645);
-    this.castleButton = this.setTouchInteractive(this.add.rectangle(750, 30, 48, 40, 0x294b43).setStrokeStyle(1, 0x9dc5a0).setDepth(32), 48, 40);
+    this.castleButton = this.add.rectangle(750, 30, 48, 40, 0x294b43).setStrokeStyle(1, 0x9dc5a0).setDepth(32).setInteractive({ useHandCursor: true });
     this.add.text(750, 30, 'CASTLE', { fontSize: '7px', color: '#edf3f6', fontStyle: 'bold' }).setOrigin(.5).setDepth(33);
     this.castleButton.on('pointerdown', () => this.openCastleMenu());
   }
@@ -278,8 +278,7 @@ export class EnhancedPlayScene extends PlayScene {
       }
     }
     if (tower.specialisation) container.add(this.add.star(0, -42, 4, 3, 7, 0xf4d58c));
-    const towerHitSize = this.touchTargetSize(54);
-    const hitZone = this.add.zone(tower.x, tower.y, towerHitSize, towerHitSize).setInteractive({ useHandCursor: true }).setDepth(25);
+    const hitZone = this.add.zone(tower.x, tower.y, 54, 54).setInteractive({ useHandCursor: true }).setDepth(25);
     hitZone.on('pointerdown', () => this.openTowerMenu(tower));
     return { container, barrel, hitZone };
   }
