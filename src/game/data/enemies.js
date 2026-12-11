@@ -7,5 +7,7 @@ export const ENEMY_DEFINITIONS = Object.freeze({
   flyer: Object.freeze({ id: 'flyer', name: 'Sky Raider', implemented: true, layer: 'air', health: 3.5, speed: 70, armor: 0, magicResistance: 0, reward: 26, score: 160, color: 0x9f86ce, shape: 'flyer' }),
   support: Object.freeze({ id: 'support', name: 'Field Medic', implemented: true, layer: 'ground', health: 5, speed: 39, armor: 0, magicResistance: 1, reward: 34, score: 210, color: 0x75ad82, shape: 'support', healRadius: 100, healAmount: 0.45 }),
   elite: Object.freeze({ id: 'elite', name: 'Elite Vanguard', implemented: true, layer: 'ground', health: 13, speed: 31, armor: 2, magicResistance: 1, reward: 46, score: 280, color: 0xc17c5d, shape: 'elite' }),
+  shieldbearer: Object.freeze({ id: 'shieldbearer', name: 'Shieldbearer', implemented: true, layer: 'ground', health: 6, speed: 36, armor: 1, magicResistance: 0, shield: 5, reward: 34, score: 220, color: 0x6d9eb0, shape: 'shieldbearer' }),
+  regenerator: Object.freeze({ id: 'regenerator', name: 'Regenerator', implemented: true, layer: 'ground', health: 7, speed: 34, armor: 0, magicResistance: 1, regenAmount: .65, regenCooldown: 1.1, reward: 38, score: 245, color: 0x83b77a, shape: 'regenerator' }),
   boss: Object.freeze({ id: 'boss', name: 'Campaign Boss', implemented: true, layer: 'ground', health: 120, speed: 21, armor: 2, magicResistance: 1, reward: 180, score: 1500, color: 0xb66a4d, shape: 'boss' })
 });
