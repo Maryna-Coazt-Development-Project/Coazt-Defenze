@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { attachSceneIdentity, createIdentityButton } from '../systems/designSystem.js';
+import { attachSceneIdentity, createIdentityButton, createIdentityPanel } from '../systems/designSystem.js';
 import { attachAdaptiveViewport } from '../systems/viewport.js';
 import { hasGameSave, getGameSave } from '../systems/gameSave.js';
 import { getProgressSnapshot, ACHIEVEMENTS } from '../systems/progression.js';
@@ -77,7 +77,7 @@ export class MainMenuScene extends Phaser.Scene {
   showAudioSettings() {
     const panel = this.add.container(500, 300).setDepth(110);
     const backdrop = this.add.rectangle(0, 0, 1000, 600, 0x020912, .84).setInteractive();
-    const card = this.add.rectangle(0, 0, 560, 430, 0x0b1d2b, .99).setStrokeStyle(2, 0xd8b477);
+    const card = createIdentityPanel(this, 0, 0, 560, 430, { accent: 0xd8b477, fill: 0x0b1d2b, strokeWidth: 2 });
     const title = this.add.text(0, -180, 'AUDIO SETTINGS', { fontSize: '23px', color: '#e7c887', fontStyle: 'bold' }).setOrigin(.5);
     const subtitle = this.add.text(0, -145, 'Changes are saved automatically.', { fontSize: '11px', color: '#b6c9d1' }).setOrigin(.5);
     panel.add([backdrop, card, title, subtitle]);
