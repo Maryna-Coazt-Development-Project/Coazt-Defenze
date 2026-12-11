@@ -17,7 +17,12 @@ function isValidSave(value) {
     Number.isFinite(value.lives) && value.lives >= 0 &&
     Number.isFinite(value.wave) && value.wave >= 0 &&
     Number.isFinite(value.score) && value.score >= 0 &&
-    Array.isArray(value.towers)
+    Array.isArray(value.towers) && value.towers.every(tower =>
+      tower && Number.isInteger(tower.padIndex) && tower.padIndex >= 0 &&
+      typeof tower.typeId === 'string' && Number.isInteger(tower.level) && tower.level >= 1 && tower.level <= 3 &&
+      Number.isFinite(tower.totalSpent) && tower.totalSpent >= 0 &&
+      (tower.specialisation === null || typeof tower.specialisation === 'string')
+    )
   );
 }
 
