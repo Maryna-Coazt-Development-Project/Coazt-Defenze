@@ -83,6 +83,23 @@ export class EnhancedPlayScene extends PlayScene {
       g.lineStyle(3, 0xe5d6b5, 1).lineBetween(x - 16, y - 105, x + 1, y - 121);
       g.lineStyle(2, 0xe8d8b4, 1).strokeCircle(x + 3, y - 116, 10);
     }
+    // Heraldic upgrades make the three castle stages visibly distinct.
+    const bannerColor = tier === 1 ? 0x8b5145 : tier === 2 ? 0x3f7180 : 0xb88b45;
+    g.fillStyle(0x172a35, 1).fillRect(x - 3, y - 83, 6, 34);
+    g.fillStyle(bannerColor, 1).fillPoints([{x:x+3,y:y-81},{x:x+34,y:y-72},{x:x+3,y:y-61}], true);
+    g.fillStyle(0xe8d4a7, .9).fillCircle(x + 13, y - 72, 3);
+    g.lineStyle(tier === 3 ? 4 : 2, 0xe5c98a, .9).lineBetween(x - 48, y + 25, x + 28, y + 25);
+    if (tier >= 2) {
+      for (let i = 0; i < (tier === 3 ? 9 : 6); i += 1) {
+        const crenelX = x - (tier === 3 ? 66 : 55) + i * (tier === 3 ? 16 : 19);
+        g.fillStyle(0xb4b9a6, 1).fillRect(crenelX, y - (tier === 3 ? 76 : 62), 9, 12);
+      }
+    }
+    if (tier === 3) {
+      g.lineStyle(3, 0xe7d4a8, .9).strokeCircle(x - 22, y - 104, 13);
+      g.fillStyle(0xd8b477, 1).fillCircle(x - 22, y - 104, 4);
+      g.lineStyle(2, 0xe8d8b4, 1).lineBetween(x - 22, y - 104, x + 4, y - 122);
+    }
     this.castleArt = g;
     this.castleLabel = this.add.text(x - 9, y + 49, tier === 1 ? 'DECENT CASTLE' : tier === 2 ? 'NORMAL CASTLE' : 'BIG CASTLE', {
       fontSize: '9px', color: '#f1d9ad', fontStyle: 'bold', letterSpacing: 1
@@ -278,7 +295,20 @@ export class EnhancedPlayScene extends PlayScene {
         container.add(soldier);
       }
     }
-    if (tower.specialisation) container.add(this.add.star(0, -42, 4, 3, 7, 0xf4d58c));
+    if (tower.specialisation) {
+      const branchColor = tower.typeId === 'frost' ? 0x9be8ff
+        : tower.typeId === 'tesla' ? 0xf5d76e
+        : tower.typeId === 'arcane' ? 0xc9a9ff
+        : tower.typeId === 'artillery' ? 0xffa66d
+        : tower.typeId === 'barracks' ? 0xa9d69a : 0xe7d4a8;
+      container.add(this.add.circle(0, -39, 9, branchColor, .2).setStrokeStyle(2, branchColor, .95));
+      container.add(this.add.star(0, -39, 4, 3, 7, branchColor));
+      if (tower.specialisation === 'sniper' || tower.specialisation === 'capacitor') {
+        container.add(this.add.line(0, 0, -17, -31, 17, -31, branchColor, .9).setLineWidth(2));
+      } else if (tower.specialisation === 'rapid' || tower.specialisation === 'overload') {
+        container.add(this.add.arc(0, -12, 20, 205, 335, false, branchColor, .9).setLineWidth(2));
+      }
+    }
     const hitZone = this.add.zone(tower.x, tower.y, 54, 54).setInteractive({ useHandCursor: true }).setDepth(25);
     hitZone.on('pointerdown', () => this.openTowerMenu(tower));
     return { container, barrel, hitZone };
@@ -404,7 +434,7 @@ export class EnhancedPlayScene extends PlayScene {
 
   createKnightSlot(tower) {
     const home = this.nearestPointOnPath(tower.x, tower.y);
-    const slot = { homeX: home.x, homeY: home.y, x: home.x, y: home.y, hp: 3, alive: true, cooldown: .4, enemyAttackTimer: 1, respawn: 0, visual: null };
+    const slot = { homeX: home.x, homeY: home.y, x: home.x, y: home.y, hp: Math.max(3, Math.ceil(3 * (getTowerStats(tower)?.defenderHp || 1))), maxHp: Math.max(3, Math.ceil(3 * (getTowerStats(tower)?.defenderHp || 1))), alive: true, cooldown: .4, enemyAttackTimer: 1, respawn: 0, visual: null };
     slot.visual = this.makeKnightVisual(slot.x, slot.y);
     return slot;
   }
@@ -438,7 +468,7 @@ export class EnhancedPlayScene extends PlayScene {
   respawnKnight(knight, tower) {
     knight.x = knight.homeX;
     knight.y = knight.homeY;
-    knight.hp = 3;
+    knight.hp = knight.maxHp || 3;
     knight.alive = true;
     knight.cooldown = .5;
     knight.enemyAttackTimer = 1;
