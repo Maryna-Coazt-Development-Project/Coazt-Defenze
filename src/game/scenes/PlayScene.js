@@ -291,9 +291,9 @@ export class PlayScene extends Phaser.Scene {
       const x = index % 2 === 0 ? 350 : 650;
       const y = 195 + Math.floor(index / 2) * 90;
       const canBuy = unlocked && canAffordTower(this.credits, id);
-      const detail = unlocked ? `${definition.role}\\nDMG ${definition.damage}  ·  RANGE ${definition.range}` : `LOCKED · ${requirement}`;
+      const detail = unlocked ? `${definition.role}\nDMG ${definition.damage}  ·  RANGE ${definition.range}` : `LOCKED · ${requirement}`;
       this.panelButton(x, y, 260, 82,
-        `${definition.name.toUpperCase()}  ·  ${unlocked ? definition.cost + ' GOLD' : 'LOCKED'}\\n${detail}`,
+        `${definition.name.toUpperCase()}  ·  ${unlocked ? definition.cost + ' GOLD' : 'LOCKED'}\n${detail}`,
         () => { if (unlocked) this.buildTower(pad, id); }, canBuy ? 0x1c4050 : 0x303941, canBuy ? '#edf3fa' : '#8f9ba2');
     });
     this.panelButton(500, 455, 140, 34, 'CLOSE', () => this.clearPanel(), 0x5a4034);
