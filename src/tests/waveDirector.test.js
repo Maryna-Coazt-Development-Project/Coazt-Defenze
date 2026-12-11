@@ -26,7 +26,7 @@ test('major bosses and mini-boss assaults occupy separate milestones', () => {
     assert.ok(plan.groups.some(group => group.typeId === 'boss'));
     assert.ok(!plan.groups.some(group => ENEMY_DEFINITIONS[group.typeId]?.miniBoss));
   }
-  for (const [wave, expected] of [[5, 'mini_brute'], [15, 'mini_shaman'], [25, 'mini_warden'], [35, 'mini_brute']]) {
+  for (const [wave, expected] of [[5, 'mini_brute'], [15, 'mini_warden'], [25, 'mini_shaman'], [35, 'mini_brute']]) {
     const plan = createWavePlan(wave, 'endless', 'endless-frontier');
     assert.equal(plan.massAssault, true);
     assert.ok(plan.groups.some(group => group.typeId === expected));
