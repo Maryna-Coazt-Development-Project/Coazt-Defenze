@@ -8,6 +8,7 @@ import { createWavePlan, buildSpawnQueue } from '../systems/waveDirector.js';
 import { calculateDamage } from '../systems/combatMath.js';
 import { createTowerState, canAffordTower, getUpgradeCost, upgradeTower, specialiseTower, getTowerStats, getSellRefund } from '../systems/towerSystem.js';
 import { getTouchTargetSize } from '../systems/viewport.js';
+import { recordProgressEvent } from '../systems/progression.js';
 
 const W = 1000;
 const H = 600;
@@ -306,6 +307,7 @@ export class PlayScene extends Phaser.Scene {
     tower.blockedEnemy = null;
     tower.visual = this.drawTower(tower);
     this.turrets.push(tower);
+    recordProgressEvent({ type: 'tower-built', towerId: typeId });
     this.clearPanel();
     this.setNotice(`${definition.name.toUpperCase()} DEPLOYED`);
     this.refreshHud();
@@ -698,6 +700,7 @@ export class PlayScene extends Phaser.Scene {
     enemy.hp -= Math.max(.25, dealt);
     this.positionEnemyVisual(enemy, enemy.visual);
     if (enemy.hp <= 0) {
+      recordProgressEvent({ type: 'enemy-killed', boss: enemy.isBoss });
       this.score += enemy.definition.score;
       this.credits += enemy.definition.reward;
       this.removeEnemy(enemy);
@@ -715,6 +718,7 @@ export class PlayScene extends Phaser.Scene {
 
   completeWave() {
     this.waveActive = false;
+    recordProgressEvent({ type: 'wave-cleared', wave: this.wave, mode: this.mode });
     this.credits += this.wavePlan.reward;
     this.refreshHud();
     if (this.mode === 'campaign' && this.wave >= this.battlefield.waves) {
@@ -786,6 +790,7 @@ export class PlayScene extends Phaser.Scene {
 
   showVictory() {
     if (this.ended) return;
+    recordProgressEvent({ type: 'campaign-completed', campaignId: this.campaignId });
     clearGameSave();
     this.ended = true;
     const next = CAMPAIGNS.find(campaign => campaign.number === this.battlefield.number + 1);
