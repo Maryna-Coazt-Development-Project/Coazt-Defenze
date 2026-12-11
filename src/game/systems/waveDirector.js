@@ -12,13 +12,17 @@ function normalGroups(wave, baseCount) {
   const supportCount = wave >= 6 ? 1 + Math.floor((wave - 6) / 10) : 0;
   const flyerCount = wave >= 7 ? 1 + Math.floor((wave - 7) / 10) : 0;
   const eliteCount = wave >= 8 ? 1 + Math.floor((wave - 8) / 10) : 0;
-  const infantryCount = Math.max(2, totalCount - scoutCount - raiderCount - armoredCount - supportCount - flyerCount - eliteCount);
+  const shieldCount = wave >= 9 ? 1 + Math.floor((wave - 9) / 10) : 0;
+  const regenCount = wave >= 12 ? 1 + Math.floor((wave - 12) / 10) : 0;
+  const infantryCount = Math.max(2, totalCount - scoutCount - raiderCount - armoredCount - supportCount - flyerCount - eliteCount - shieldCount - regenCount);
   const groups = [{ typeId: 'infantry', count: infantryCount }, { typeId: 'scout', count: scoutCount }];
   if (raiderCount) groups.push({ typeId: 'raider', count: raiderCount });
   if (armoredCount) groups.push({ typeId: 'armored', count: armoredCount });
   if (supportCount) groups.push({ typeId: 'support', count: supportCount });
   if (flyerCount) groups.push({ typeId: 'flyer', count: flyerCount });
   if (eliteCount) groups.push({ typeId: 'elite', count: eliteCount });
+  if (shieldCount) groups.push({ typeId: 'shieldbearer', count: shieldCount });
+  if (regenCount) groups.push({ typeId: 'regenerator', count: regenCount });
   return groups;
 }
 
@@ -41,6 +45,8 @@ function bossAssaultGroups(wave) {
     { typeId: 'raider', count: 2 + Math.floor(cycle / 2) },
     { typeId: 'boss', count: 1 },
     { typeId: 'armored', count: 3 + cycle },
+    { typeId: 'shieldbearer', count: 2 + Math.floor(cycle / 2) },
+    { typeId: 'regenerator', count: 1 + Math.floor(cycle / 2) },
     { typeId: 'flyer', count: 1 + Math.floor(cycle / 2) },
     { typeId: 'support', count: 1 + Math.floor(cycle / 2) }
   ];
