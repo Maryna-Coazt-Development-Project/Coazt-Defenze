@@ -352,6 +352,14 @@ export class EnhancedPlayScene extends PlayScene {
     if (!next) return;
     this.credits -= cost;
     Object.assign(tower, next);
+    if (tower.typeId === 'barracks') {
+      const defenderHp = Math.max(3, Math.ceil(3 * (getTowerStats(tower)?.defenderHp || 1)));
+      tower.knights?.forEach(knight => {
+        const hpGain = Math.max(0, defenderHp - (knight.maxHp || 3));
+        knight.maxHp = defenderHp;
+        knight.hp = Math.min(defenderHp, knight.hp + hpGain);
+      });
+    }
     this.clearPanel();
     this.refreshTowerVisual(tower);
     this.openTowerMenu(tower);
