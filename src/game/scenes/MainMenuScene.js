@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { attachSceneIdentity } from '../systems/designSystem.js';
 import { attachAdaptiveViewport } from '../systems/viewport.js';
 import { hasGameSave, getGameSave } from '../systems/gameSave.js';
 import { getProgressSnapshot, ACHIEVEMENTS } from '../systems/progression.js';
@@ -9,6 +10,7 @@ export class MainMenuScene extends Phaser.Scene {
 
   create() {
     attachAdaptiveViewport(this);
+    attachSceneIdentity(this);
     const W = 1000;
     const H = 600;
     const g = this.add.graphics();
@@ -220,14 +222,15 @@ export class MainMenuScene extends Phaser.Scene {
   makeButton(x, y, width, height, label, primary, callback) {
     const fill = primary ? 0xd8b477 : 0x102b3c;
     const stroke = primary ? 0xf3d9a7 : 0x7795a4;
-    const bg = this.add.rectangle(x + width / 2, y + height / 2, width, height, fill, 1)
-      .setStrokeStyle(1, stroke).setInteractive({ useHandCursor: true });
-    const text = this.add.text(x + width / 2, y + height / 2, label, {
-      fontSize: '13px', color: primary ? '#111d25' : '#edf3f6',
-      fontStyle: 'bold', letterSpacing: 1.5
-    }).setOrigin(.5);
-    bg.on('pointerover', () => { bg.setAlpha(.86); text.setScale(1.025); });
-    bg.on('pointerout', () => { bg.setAlpha(1); text.setScale(1); });
-    bg.on('pointerdown', () => { playCue(this.sound, 'ui'); callback(); });
+    const button = createIdentityButton(this, x + width / 2, y + height / 2, width, label, () => {
+      playCue(this.sound, 'ui');
+      callback();
+    }, {
+      height, fill, accent: stroke, darkText: primary,
+      textColor: primary ? '#111d25' : '#edf3f6', fontSize: '13px', letterSpacing: 1.5,
+      touch: this.registry.get('viewportProfile')?.inputMode === 'touch'
+    });
+    button.surface.on('pointerover', () => button.text.setScale(1.025));
+    button.surface.on('pointerout', () => button.text.setScale(1));
   }
 }
