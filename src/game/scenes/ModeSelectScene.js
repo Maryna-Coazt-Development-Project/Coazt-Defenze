@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { attachAdaptiveViewport } from '../systems/viewport.js';
 import { getDifficulty, setDifficulty, DIFFICULTIES } from '../systems/difficulty.js';
 import { hasGameSave, getGameSave } from '../systems/gameSave.js';
 
@@ -6,6 +7,7 @@ export class ModeSelectScene extends Phaser.Scene {
   constructor() { super('ModeSelectScene'); }
 
   create() {
+    attachAdaptiveViewport(this);
     this.drawBackdrop();
     this.add.text(500, 62, 'CHOOSE YOUR OPERATION', {
       fontSize: '28px', color: '#f1f5f7', fontStyle: 'bold', letterSpacing: 2
