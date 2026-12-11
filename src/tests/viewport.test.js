@@ -57,6 +57,21 @@ test('adaptive camera offsets center the base world in expanded dimensions', () 
   assert.deepEqual(getAdaptiveCameraOffset(1000, 600), { x: 0, y: 0 });
 });
 
+test('touch profiles expose larger controls and compact mobile density', () => {
+  const profile = getViewportProfile(844, 390, { coarsePointer: true });
+  assert.equal(profile.inputMode, 'touch');
+  assert.equal(profile.touchTarget, 48);
+  assert.equal(profile.density, 'compact');
+  assert.ok(profile.uiScale >= 0.86);
+});
+
+test('desktop pointer profiles use comfortable control sizing', () => {
+  const profile = getViewportProfile(1920, 1080);
+  assert.equal(profile.inputMode, 'pointer');
+  assert.equal(profile.touchTarget, 44);
+  assert.equal(profile.density, 'comfortable');
+});
+
 test('invalid dimensions are safely clamped', () => {
   const profile = getViewportProfile(0, -10);
   assert.ok(profile.scale > 0);

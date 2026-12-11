@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { attachSceneIdentity } from '../systems/designSystem.js';
 import { CAMPAIGNS } from '../data/campaigns.js';
 import { getCampaignProgress } from '../systems/campaignProgression.js';
 
@@ -6,6 +7,7 @@ export class ProgressionCampaignSelectScene extends Phaser.Scene {
   constructor() { super('CampaignSelectScene'); }
 
   create() {
+    attachSceneIdentity(this);
     const progress = getCampaignProgress();
     const g = this.add.graphics();
     g.fillGradientStyle(0x071522, 0x071522, 0x143647, 0x0a2632, 1).fillRect(0, 0, 1000, 600);

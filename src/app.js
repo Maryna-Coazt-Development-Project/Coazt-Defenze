@@ -24,16 +24,23 @@ export function initializeGame() {
     if (resizeFrame) cancelAnimationFrame(resizeFrame);
     resizeFrame = requestAnimationFrame(() => {
       const { width, height } = getSize();
-      const profile = getViewportProfile(width, height);
+      const coarsePointer = window.matchMedia?.('(pointer: coarse)').matches || false;
+      const profile = getViewportProfile(width, height, { coarsePointer });
+      game?.registry?.set('viewportProfile', profile);
       root.dataset.orientation = profile.orientation;
       root.dataset.device = profile.deviceClass;
       root.dataset.compact = String(profile.compact);
+      root.dataset.input = profile.inputMode;
+      root.dataset.density = profile.density;
+      root.dataset.touchTarget = String(profile.touchTarget);
       root.dataset.fullscreen = String(Boolean(document.fullscreenElement || document.webkitFullscreenElement));
       root.style.setProperty('--viewport-width', `${width}px`);
       root.style.setProperty('--viewport-height', `${height}px`);
       root.style.setProperty('--game-scale', String(profile.scale));
       root.style.setProperty('--game-gutter-x', `${profile.horizontalSpace}px`);
       root.style.setProperty('--game-gutter-y', `${profile.verticalSpace}px`);
+      root.style.setProperty('--ui-scale', String(profile.uiScale));
+      root.style.setProperty('--touch-target', `${profile.touchTarget}px`);
       if (rotateOverlay) rotateOverlay.hidden = !profile.landscapeRequired || width > 900;
       game?.scale?.refresh();
     });
@@ -108,6 +115,7 @@ export function initializeGame() {
   window.addEventListener('resize', refreshScale, { passive: true });
   window.addEventListener('orientationchange', refreshScale, { passive: true });
   window.addEventListener('pageshow', refreshScale, { passive: true });
+  window.matchMedia?.('(pointer: coarse)').addEventListener?.('change', refreshScale);
   window.visualViewport?.addEventListener('resize', refreshScale, { passive: true });
   window.visualViewport?.addEventListener('scroll', refreshScale, { passive: true });
   refreshScale();

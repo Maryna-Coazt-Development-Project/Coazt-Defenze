@@ -10,6 +10,18 @@
   --game-scale: 1;
   --game-gutter-x: 0px;
   --game-gutter-y: 0px;
+  --ui-scale: 1;
+  --touch-target: 44px;
+  --coazt-ink: #061522;
+  --coazt-deep: #0a1d2b;
+  --coazt-panel: #102638;
+  --coazt-sea: #164354;
+  --coazt-sea-light: #79b8c8;
+  --coazt-gold: #d7b477;
+  --coazt-gold-light: #f0d49b;
+  --coazt-parchment: #f2f3ef;
+  --coazt-muted: #b6c8d0;
+  --coazt-success: #8fc4a5;
 }
 
 * { box-sizing: border-box; }
@@ -68,6 +80,16 @@ body {
   background:
     radial-gradient(ellipse at center, rgba(28, 76, 91, .18), transparent 70%);
 }
+/* Unified coastal-frontier identity and shared responsive surface tokens. */
+#game-root { color: var(--coazt-parchment); }
+#fullscreen-button {
+  min-width: var(--touch-target);
+  min-height: var(--touch-target);
+  border-color: color-mix(in srgb, var(--coazt-gold) 72%, transparent);
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .22);
+}
+#fullscreen-button:active, #rotate-action:active { transform: translateY(1px); }
 #game-container canvas {
   display: block;
   max-width: 100%;
@@ -175,6 +197,13 @@ body {
 @media (orientation: portrait) and (max-width: 900px) {
   #rotate-overlay:not([hidden]) { display: flex; }
   #fullscreen-button { display: none; }
+}
+@media (pointer: coarse) {
+  #fullscreen-button { min-width: 48px; min-height: 48px; }
+  #rotate-action { min-height: 52px; }
+}
+@media (max-width: 900px) and (orientation: landscape) {
+  #game-container { background: radial-gradient(ellipse at center, rgba(28, 76, 91, .24), transparent 76%); }
 }
 @media (max-width: 480px) {
   #fullscreen-button {

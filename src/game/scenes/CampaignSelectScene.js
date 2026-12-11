@@ -1,10 +1,12 @@
 import Phaser from 'phaser';
+import { attachSceneIdentity } from '../systems/designSystem.js';
 import { CAMPAIGNS } from '../data/campaigns.js';
 
 export class CampaignSelectScene extends Phaser.Scene {
   constructor() { super('CampaignSelectScene'); }
 
   create() {
+    attachSceneIdentity(this);
     const backdrop = this.add.graphics();
     backdrop.fillGradientStyle(0x071522, 0x071522, 0x143647, 0x0a2632, 1).fillRect(0, 0, 1000, 600);
     this.add.text(500, 54, 'CAMPAIGN OPERATIONS', { fontSize: '27px', color: '#f1f5f7', fontStyle: 'bold', letterSpacing: 2 }).setOrigin(.5);
