@@ -33,9 +33,7 @@ function massAssaultGroups(wave) {
     { typeId: 'scout', count: 7 + cycle },
     { typeId: 'raider', count: 4 + cycle },
     { typeId: 'armored', count: 3 + Math.floor(cycle / 2) },
-    { typeId: 'shieldbearer', count: 2 + cycle },
-    { typeId: 'regenerator', count: 1 + cycle },
-    ...(wave >= 15 ? [{ typeId: 'flyer', count: 2 + cycle }] : [])
+    ...(wave >= 15 ? [{ typeId: 'shieldbearer', count: 2 + cycle }, { typeId: 'regenerator', count: 1 + cycle }, { typeId: 'flyer', count: 2 + cycle }] : [])
   ];
 }
 
