@@ -23,9 +23,11 @@ export function upgradeCastle(state) {
   };
 }
 
-export function applyCastleBreach(state, isBoss = false) {
+export function applyCastleBreach(state, penalty = 1) {
   if (!state) return null;
-  if (isBoss) return { ...state, lives: 0, defeated: true };
-  const lives = Math.max(0, state.lives - 1);
+  const livesLost = typeof penalty === 'number' && Number.isFinite(penalty)
+    ? Math.max(1, Math.floor(penalty))
+    : penalty ? 4 : 1;
+  const lives = Math.max(0, state.lives - livesLost);
   return { ...state, lives, defeated: lives === 0 };
 }
