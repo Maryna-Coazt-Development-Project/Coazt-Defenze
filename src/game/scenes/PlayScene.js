@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { getGameSave, saveGame, clearGameSave } from '../systems/gameSave.js';
 import { TOWER_DEFINITIONS, TOWER_SPECIALISATIONS } from '../data/towers.js';
 import { ENEMY_DEFINITIONS } from '../data/enemies.js';
 import { getBattlefield, CAMPAIGNS } from '../data/campaigns.js';
@@ -18,6 +19,7 @@ export class PlayScene extends Phaser.Scene {
     this.accessMode = data?.accessMode || 'guest';
     this.mode = data?.mode === 'endless' ? 'endless' : 'campaign';
     this.campaignId = data?.campaignId || 'campaign-1';
+    this.resumeRequested = Boolean(data?.resume);
     this.battlefield = getBattlefield(this.mode, this.campaignId);
   }
 
@@ -42,6 +44,7 @@ export class PlayScene extends Phaser.Scene {
     this.drawBattlefield();
     this.makeHud();
     this.makePads();
+    if (this.resumeRequested) this.restoreSavedGame();
     this.refreshHud();
     this.setNotice(this.mode === 'campaign'
       ? `${this.battlefield.title.toUpperCase()} · PREPARE YOUR DEFENCES`
@@ -55,6 +58,56 @@ export class PlayScene extends Phaser.Scene {
       this.input.keyboard?.off('keydown-P', this.togglePause, this);
       this.input.keyboard?.off('keydown-SPACE', this.startWave, this);
     });
+  }
+
+  restoreSavedGame() {
+    const snapshot = getGameSave();
+    if (!snapshot || snapshot.mode !== this.mode || snapshot.campaignId !== this.campaignId) return false;
+    this.credits = snapshot.credits;
+    this.lives = snapshot.lives;
+    this.score = snapshot.score;
+    this.wave = snapshot.wave;
+    for (const savedTower of snapshot.towers) {
+      const pad = this.pads[savedTower.padIndex];
+      if (!pad || pad.built || !TOWER_DEFINITIONS[savedTower.typeId]) continue;
+      pad.built = true;
+      [pad.ring, pad.core, pad.plus, pad.zone].forEach(object => object?.destroy());
+      const tower = createTowerState(savedTower.typeId, pad.x, pad.y);
+      Object.assign(tower, { level: savedTower.level, specialisation: savedTower.specialisation || null, totalSpent: savedTower.totalSpent });
+      tower.pad = pad;
+      tower.cool = 0;
+      tower.blockedEnemy = null;
+      tower.visual = this.drawTower(tower);
+      this.turrets.push(tower);
+    }
+    this.pendingSavedCastle = snapshot.castleState || null;
+    this.setNotice('SAVED DEFENCE RESTORED · PREPARE YOUR NEXT WAVE');
+    return true;
+  }
+
+  createSaveSnapshot() {
+    return {
+      version: 1,
+      mode: this.mode,
+      campaignId: this.campaignId,
+      credits: this.credits,
+      lives: this.lives,
+      score: this.score,
+      wave: this.wave,
+      towers: this.turrets.map(tower => ({
+        padIndex: this.pads.indexOf(tower.pad),
+        typeId: tower.typeId,
+        level: tower.level,
+        specialisation: tower.specialisation || null,
+        totalSpent: tower.totalSpent
+      })),
+      castleState: this.castleState ? { ...this.castleState, lives: this.lives } : null
+    };
+  }
+
+  saveCurrentGame() {
+    if (this.waveActive || this.ended) return false;
+    return saveGame(this.createSaveSnapshot());
   }
 
   drawBattlefield() {
@@ -674,7 +727,13 @@ export class PlayScene extends Phaser.Scene {
     add(this.add.text(W / 2, 220, 'BATTLE PAUSED', { fontSize: '27px', color: '#e7c887', fontStyle: 'bold' }).setOrigin(.5));
     const resume = add(this.add.text(W / 2, 300, 'RESUME BATTLE', { fontSize: '14px', color: '#101a20', backgroundColor: '#d7ad62', padding: { x: 24, y: 12 }, fontStyle: 'bold' }).setOrigin(.5).setInteractive({ useHandCursor: true }));
     resume.on('pointerdown', () => this.closePause());
-    const quit = add(this.add.text(W / 2, 365, 'RETURN TO OPERATIONS', { fontSize: '13px', color: '#edf3f6', backgroundColor: '#29465a', padding: { x: 20, y: 11 }, fontStyle: 'bold' }).setOrigin(.5).setInteractive({ useHandCursor: true }));
+    const saveLabel = this.waveActive ? 'SAVE AVAILABLE BETWEEN WAVES' : 'SAVE & RETURN TO OPERATIONS';
+    const save = add(this.add.text(W / 2, 355, saveLabel, { fontSize: '12px', color: this.waveActive ? '#82939b' : '#101a20', backgroundColor: this.waveActive ? '#253744' : '#d7ad62', padding: { x: 18, y: 10 }, fontStyle: 'bold' }).setOrigin(.5).setInteractive({ useHandCursor: !this.waveActive }));
+    if (!this.waveActive) save.on('pointerdown', () => {
+      if (this.saveCurrentGame()) this.scene.start('ModeSelectScene');
+      else this.setNotice('SAVE FAILED · BROWSER STORAGE UNAVAILABLE');
+    });
+    const quit = add(this.add.text(W / 2, 415, 'RETURN TO OPERATIONS', { fontSize: '13px', color: '#edf3f6', backgroundColor: '#29465a', padding: { x: 20, y: 11 }, fontStyle: 'bold' }).setOrigin(.5).setInteractive({ useHandCursor: true }));
     quit.on('pointerdown', () => this.scene.start('ModeSelectScene'));
     this.tweens.pauseAll();
   }
@@ -690,6 +749,7 @@ export class PlayScene extends Phaser.Scene {
     if (this.ended) return;
     this.ended = true;
     this.waveActive = false;
+    clearGameSave();
     this.showResultPanel('COMMAND BASE LOST', `FINAL SCORE ${this.score}  ·  REACHED WAVE ${this.wave}`, [
       { label: 'REDEPLOY', callback: () => this.scene.restart({ accessMode: this.accessMode, mode: this.mode, campaignId: this.campaignId }), primary: true },
       { label: 'OPERATIONS', callback: () => this.scene.start('ModeSelectScene') }
@@ -698,6 +758,7 @@ export class PlayScene extends Phaser.Scene {
 
   showVictory() {
     if (this.ended) return;
+    clearGameSave();
     this.ended = true;
     const next = CAMPAIGNS.find(campaign => campaign.number === this.battlefield.number + 1);
     const actions = [];

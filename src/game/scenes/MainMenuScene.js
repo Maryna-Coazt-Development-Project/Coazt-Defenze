@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { hasGameSave, getGameSave } from '../systems/gameSave.js';
 
 export class MainMenuScene extends Phaser.Scene {
   constructor() { super('MainMenuScene'); }
@@ -48,6 +49,12 @@ export class MainMenuScene extends Phaser.Scene {
     });
 
     this.makeButton(60, 438, 250, 54, 'DEPLOY  →', true, () => this.scene.start('ModeSelectScene'));
+    if (hasGameSave()) {
+      this.makeButton(330, 438, 210, 54, 'RESUME SAVED GAME', false, () => {
+        const save = getGameSave();
+        if (save) this.scene.start('PlayScene', { accessMode: 'guest', mode: save.mode, campaignId: save.campaignId, resume: true });
+      });
+    }
     this.add.text(60, 516, 'CAMPAIGN  ·  ENDLESS  ·  FOUR TOWER CLASSES', {
       fontSize: '9px', color: '#c7d4d8', letterSpacing: 1.15
     });

@@ -4,6 +4,7 @@ import { getTowerVisualProfile } from '../data/towerVisuals.js';
 import { getTowerStats, getUpgradeCost, specialiseTower, getSellRefund } from '../systems/towerSystem.js';
 import { createCastleState, getCastleUpgradeCost, upgradeCastle } from '../systems/castleSystem.js';
 import { completeCampaign } from '../systems/campaignProgression.js';
+import { clearGameSave } from '../systems/gameSave.js';
 
 export class EnhancedPlayScene extends PlayScene {
   constructor() { super(); }
@@ -19,6 +20,10 @@ export class EnhancedPlayScene extends PlayScene {
     this.lives = this.castleState.lives;
     this.refreshHud();
     this.addCastleButton();
+    if (this.pendingSavedCastle) {
+      this.castleState = { ...this.castleState, ...this.pendingSavedCastle };
+      this.lives = this.pendingSavedCastle.lives ?? this.lives;
+    }
     this.redrawCastle();
   }
 
@@ -143,6 +148,7 @@ export class EnhancedPlayScene extends PlayScene {
 
   showDefeat() {
     if (this.ended) return;
+    clearGameSave();
     if (this.bossBreach) {
       this.ended = true;
       this.waveActive = false;
