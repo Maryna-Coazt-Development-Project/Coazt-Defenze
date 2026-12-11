@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { getDifficulty, setDifficulty, DIFFICULTIES } from '../systems/difficulty.js';
 
 export class ModeSelectScene extends Phaser.Scene {
   constructor() { super('ModeSelectScene'); }
