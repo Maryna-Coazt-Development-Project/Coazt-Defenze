@@ -436,8 +436,14 @@ export class PlayScene extends Phaser.Scene {
   }
 
   specialise(tower, specialisationId) {
+    const cost = getUpgradeCost(tower);
+    if (cost === null || this.credits < cost) {
+      this.setNotice('NOT ENOUGH GOLD TO SPECIALISE');
+      return;
+    }
     const next = specialiseTower(tower, specialisationId);
     if (!next) return;
+    this.credits -= cost;
     Object.assign(tower, next);
     this.playAudioCue('upgrade');
     this.clearPanel();
@@ -766,11 +772,13 @@ export class PlayScene extends Phaser.Scene {
           chained.forEach(enemy => {
             const arc = this.add.line(0, 0, target.x, target.y, enemy.x, enemy.y, 0xf6dc83, .9).setLineWidth(2).setDepth(27);
             this.time.delayedCall(110, () => arc.destroy());
-            this.hitEnemy(enemy, tower, stats.damage * (definition.chainDamage || .65), definition.damageType);
+            this.hitEnemy(enemy, tower, stats.damage * (stats.chainDamage || definition.chainDamage || .65), definition.damageType);
           });
         } else {
-          this.hitEnemy(target, tower, stats.damage, definition.damageType);
-          if (stats.slow && target.alive) target.slowTimer = stats.slowDuration || 2.2;
+          const shatterBonus = tower.typeId === 'frost' && tower.specialisation === 'shatter' && target.slowTimer > 0
+            ? (stats.shatterMultiplier || 1.65) : 1;
+          this.hitEnemy(target, tower, stats.damage * shatterBonus, definition.damageType);
+          if (stats.slow && target.alive) target.slowTimer = Math.max(target.slowTimer || 0, stats.slowDuration || 2.2);
         }
       }
     });
@@ -779,7 +787,14 @@ export class PlayScene extends Phaser.Scene {
   hitEnemy(enemy, tower, damage, damageType) {
     if (!enemy?.alive) return;
     const armor = enemy.definition.armor + (enemy.armorBoostTimer > 0 ? 4 : 0);
-    const dealt = calculateDamage({ baseDamage: damage, armor, resistance: enemy.definition.magicResistance, damageType });
+    const stats = tower?.typeId && tower.typeId !== 'castle-archer' ? getTowerStats(tower) : null;
+    const critical = stats?.criticalChance && Math.random() < stats.criticalChance ? stats.criticalMultiplier : 1;
+    const dealt = calculateDamage({
+      baseDamage: damage * critical,
+      armor: Math.max(0, armor - (stats?.armorPierce || 0)),
+      resistance: enemy.definition.magicResistance,
+      damageType
+    });
     let remainingDamage = Math.max(.25, dealt);
     if (enemy.shieldHp > 0) {
       const absorbed = Math.min(enemy.shieldHp, remainingDamage);

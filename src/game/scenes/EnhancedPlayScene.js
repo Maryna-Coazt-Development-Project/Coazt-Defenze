@@ -83,6 +83,23 @@ export class EnhancedPlayScene extends PlayScene {
       g.lineStyle(3, 0xe5d6b5, 1).lineBetween(x - 16, y - 105, x + 1, y - 121);
       g.lineStyle(2, 0xe8d8b4, 1).strokeCircle(x + 3, y - 116, 10);
     }
+    // Heraldic upgrades make the three castle stages visibly distinct.
+    const bannerColor = tier === 1 ? 0x8b5145 : tier === 2 ? 0x3f7180 : 0xb88b45;
+    g.fillStyle(0x172a35, 1).fillRect(x - 3, y - 83, 6, 34);
+    g.fillStyle(bannerColor, 1).fillPoints([{x:x+3,y:y-81},{x:x+34,y:y-72},{x:x+3,y:y-61}], true);
+    g.fillStyle(0xe8d4a7, .9).fillCircle(x + 13, y - 72, 3);
+    g.lineStyle(tier === 3 ? 4 : 2, 0xe5c98a, .9).lineBetween(x - 48, y + 25, x + 28, y + 25);
+    if (tier >= 2) {
+      for (let i = 0; i < (tier === 3 ? 9 : 6); i += 1) {
+        const crenelX = x - (tier === 3 ? 66 : 55) + i * (tier === 3 ? 16 : 19);
+        g.fillStyle(0xb4b9a6, 1).fillRect(crenelX, y - (tier === 3 ? 76 : 62), 9, 12);
+      }
+    }
+    if (tier === 3) {
+      g.lineStyle(3, 0xe7d4a8, .9).strokeCircle(x - 22, y - 104, 13);
+      g.fillStyle(0xd8b477, 1).fillCircle(x - 22, y - 104, 4);
+      g.lineStyle(2, 0xe8d8b4, 1).lineBetween(x - 22, y - 104, x + 4, y - 122);
+    }
     this.castleArt = g;
     this.castleLabel = this.add.text(x - 9, y + 49, tier === 1 ? 'DECENT CASTLE' : tier === 2 ? 'NORMAL CASTLE' : 'BIG CASTLE', {
       fontSize: '9px', color: '#f1d9ad', fontStyle: 'bold', letterSpacing: 1
@@ -237,7 +254,7 @@ export class EnhancedPlayScene extends PlayScene {
       }
       barrelLength = 18;
       barrelColor = 0xded5ff;
-    } else {
+    } else if (tower.typeId === 'barracks') {
       if (level === 1) {
         body.fillStyle(0x76543b, 1).fillRect(-18, -17, 36, 26);
         body.fillStyle(0x456d4c, 1).fillTriangle(-22, -16, 0, -37, 22, -16);
@@ -258,6 +275,30 @@ export class EnhancedPlayScene extends PlayScene {
         detail.fillStyle(0xe2d0a6, 1).fillRect(-18, -17, 9, 19).fillRect(9, -17, 9, 19);
       }
       barrelLength = 17;
+    } else if (tower.typeId === 'frost') {
+      const ice = level === 1 ? 0x83cfe0 : level === 2 ? 0xa8e5f2 : 0xd2f8ff;
+      body.fillStyle(0x304c60, 1).fillRoundedRect(-17 - level * 2, -5, 34 + level * 4, 17, 4);
+      body.fillStyle(0x547f94, 1).fillTriangle(-20 - level * 2, -5, 0, -31 - level * 8, 20 + level * 2, -5);
+      detail.fillStyle(ice, .95).fillPoints([{x:0,y:-43-level*5},{x:11,y:-19},{x:0,y:-8},{x:-11,y:-19}], true);
+      detail.lineStyle(2 + level, 0xcaf5ff, .9).strokeCircle(0, -17, 13 + level * 3);
+      if (level >= 2) {
+        detail.fillStyle(ice, .8).fillPoints([{x:-25,y:-17},{x:-18,y:-30},{x:-12,y:-17}], true);
+        detail.fillStyle(ice, .8).fillPoints([{x:25,y:-17},{x:18,y:-30},{x:12,y:-17}], true);
+      }
+      barrelLength = 18;
+      barrelColor = ice;
+    } else if (tower.typeId === 'tesla') {
+      const charge = level === 1 ? 0xd9b95f : level === 2 ? 0xf0d77b : 0xffed9b;
+      body.fillStyle(0x4d5352, 1).fillRoundedRect(-18 - level * 2, -8, 36 + level * 4, 20, 4);
+      body.fillStyle(0x9b7541, 1).fillRect(-13 - level, -19 - level * 2, 26 + level * 2, 12);
+      detail.lineStyle(3, 0xb98342, 1).strokeCircle(0, -22 - level * 3, 12 + level * 3);
+      detail.lineStyle(2, charge, .95).lineBetween(0, -39 - level * 5, -9, -23).lineBetween(0, -39 - level * 5, 10, -23);
+      detail.fillStyle(charge, 1).fillCircle(0, -28 - level * 4, 6 + level);
+      if (level >= 2) {
+        detail.lineStyle(3, charge, .85).lineBetween(-20, -4, -27, -19).lineBetween(20, -4, 27, -19);
+      }
+      barrelLength = 18;
+      barrelColor = charge;
     }
 
     const barrel = this.add.rectangle(8, -8, barrelLength, tower.typeId === 'artillery' ? 10 : 6, barrelColor)
@@ -278,7 +319,20 @@ export class EnhancedPlayScene extends PlayScene {
         container.add(soldier);
       }
     }
-    if (tower.specialisation) container.add(this.add.star(0, -42, 4, 3, 7, 0xf4d58c));
+    if (tower.specialisation) {
+      const branchColor = tower.typeId === 'frost' ? 0x9be8ff
+        : tower.typeId === 'tesla' ? 0xf5d76e
+        : tower.typeId === 'arcane' ? 0xc9a9ff
+        : tower.typeId === 'artillery' ? 0xffa66d
+        : tower.typeId === 'barracks' ? 0xa9d69a : 0xe7d4a8;
+      container.add(this.add.circle(0, -39, 9, branchColor, .2).setStrokeStyle(2, branchColor, .95));
+      container.add(this.add.star(0, -39, 4, 3, 7, branchColor));
+      if (tower.specialisation === 'sniper' || tower.specialisation === 'capacitor') {
+        container.add(this.add.line(0, 0, -17, -31, 17, -31, branchColor, .9).setLineWidth(2));
+      } else if (tower.specialisation === 'rapid' || tower.specialisation === 'overload') {
+        container.add(this.add.arc(0, -12, 20, 205, 335, false).setStrokeStyle(2, branchColor, .9));
+      }
+    }
     const hitZone = this.add.zone(tower.x, tower.y, 54, 54).setInteractive({ useHandCursor: true }).setDepth(25);
     hitZone.on('pointerdown', () => this.openTowerMenu(tower));
     return { container, barrel, hitZone };
@@ -322,6 +376,14 @@ export class EnhancedPlayScene extends PlayScene {
     if (!next) return;
     this.credits -= cost;
     Object.assign(tower, next);
+    if (tower.typeId === 'barracks') {
+      const defenderHp = Math.max(3, Math.ceil(3 * (getTowerStats(tower)?.defenderHp || 1)));
+      tower.knights?.forEach(knight => {
+        const hpGain = Math.max(0, defenderHp - (knight.maxHp || 3));
+        knight.maxHp = defenderHp;
+        knight.hp = Math.min(defenderHp, knight.hp + hpGain);
+      });
+    }
     this.clearPanel();
     this.refreshTowerVisual(tower);
     this.openTowerMenu(tower);
@@ -404,7 +466,7 @@ export class EnhancedPlayScene extends PlayScene {
 
   createKnightSlot(tower) {
     const home = this.nearestPointOnPath(tower.x, tower.y);
-    const slot = { homeX: home.x, homeY: home.y, x: home.x, y: home.y, hp: 3, alive: true, cooldown: .4, enemyAttackTimer: 1, respawn: 0, visual: null };
+    const slot = { homeX: home.x, homeY: home.y, x: home.x, y: home.y, hp: Math.max(3, Math.ceil(3 * (getTowerStats(tower)?.defenderHp || 1))), maxHp: Math.max(3, Math.ceil(3 * (getTowerStats(tower)?.defenderHp || 1))), alive: true, cooldown: .4, enemyAttackTimer: 1, respawn: 0, visual: null };
     slot.visual = this.makeKnightVisual(slot.x, slot.y);
     return slot;
   }
@@ -438,7 +500,7 @@ export class EnhancedPlayScene extends PlayScene {
   respawnKnight(knight, tower) {
     knight.x = knight.homeX;
     knight.y = knight.homeY;
-    knight.hp = 3;
+    knight.hp = knight.maxHp || 3;
     knight.alive = true;
     knight.cooldown = .5;
     knight.enemyAttackTimer = 1;
