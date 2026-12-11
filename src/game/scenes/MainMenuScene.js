@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { attachAdaptiveViewport } from '../systems/viewport.js';
 import { hasGameSave, getGameSave } from '../systems/gameSave.js';
 import { getProgressSnapshot, ACHIEVEMENTS } from '../systems/progression.js';
 import { getAudioSettings, updateAudioSettings, playCue } from '../systems/audio.js';
@@ -7,6 +8,7 @@ export class MainMenuScene extends Phaser.Scene {
   constructor() { super('MainMenuScene'); }
 
   create() {
+    attachAdaptiveViewport(this);
     const W = 1000;
     const H = 600;
     const g = this.add.graphics();
