@@ -5,13 +5,14 @@ export const DIFFICULTIES = Object.freeze({
   hard: Object.freeze({ id: 'hard', label: 'Hard', healthMultiplier: 1.25, rewardMultiplier: 1.2, creditBonus: 0, livesBonus: -3 })
 });
 let selected = 'normal';
-export function setDifficulty(id, storage = globalThis.localStorage) {
+function getStorage() { try { return globalThis.localStorage || null; } catch { return null; } }
+export function setDifficulty(id, storage = getStorage()) {
   if (!Object.hasOwn(DIFFICULTIES, id)) return false;
   selected = id;
   try { storage?.setItem(DIFFICULTY_KEY, id); } catch { /* retain in-memory preference */ }
   return true;
 }
-export function getDifficulty(storage = globalThis.localStorage) {
+export function getDifficulty(storage = getStorage()) {
   try {
     const stored = storage?.getItem(DIFFICULTY_KEY);
     if (Object.hasOwn(DIFFICULTIES, stored)) selected = stored;
