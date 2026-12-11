@@ -8,7 +8,7 @@ import { createWavePlan, buildSpawnQueue } from '../systems/waveDirector.js';
 import { calculateDamage } from '../systems/combatMath.js';
 import { createTowerState, canAffordTower, getUpgradeCost, upgradeTower, specialiseTower, getTowerStats, getSellRefund } from '../systems/towerSystem.js';
 import { getTouchTargetSize } from '../systems/viewport.js';
-import { recordProgressEvent } from '../systems/progression.js';
+import { recordProgressEvent, isTowerUnlocked, getTowerUnlockRequirement } from '../systems/progression.js';
 import { getDifficulty } from '../systems/difficulty.js';
 import { shouldShowTutorial, markTutorialSeen } from '../systems/tutorial.js';
 import { playCue } from '../systems/audio.js';
@@ -286,6 +286,8 @@ export class PlayScene extends Phaser.Scene {
     this.panelText(500, 115, 'SELECT A DEFENCE TOWER', { fontSize: '18px', color: '#e7c887', backgroundColor: '#102638', fontStyle: 'bold' });
     TOWER_IDS.forEach((id, index) => {
       const definition = TOWER_DEFINITIONS[id];
+      const unlocked = isTowerUnlocked(id);
+      const requirement = getTowerUnlockRequirement(id);
       const x = index % 2 === 0 ? 350 : 650;
       const y = 195 + Math.floor(index / 2) * 90;
       const canBuy = canAffordTower(this.credits, id);
@@ -299,6 +301,10 @@ export class PlayScene extends Phaser.Scene {
   buildTower(pad, typeId) {
     if (!pad || pad.built || this.ended || this.isPaused || this.waveActive) return;
     const definition = TOWER_DEFINITIONS[typeId];
+    if (!isTowerUnlocked(typeId)) {
+      this.setNotice(`TOWER LOCKED · ${getTowerUnlockRequirement(typeId) || 'UNAVAILABLE'}`);
+      return;
+    }
     if (!canAffordTower(this.credits, typeId)) {
       this.setNotice('NOT ENOUGH GOLD');
       return;
