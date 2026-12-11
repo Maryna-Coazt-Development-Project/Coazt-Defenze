@@ -12,7 +12,7 @@ import { recordProgressEvent, isTowerUnlocked, getTowerUnlockRequirement } from 
 import { getDifficulty } from '../systems/difficulty.js';
 import { shouldShowTutorial, markTutorialSeen } from '../systems/tutorial.js';
 import { playCue } from '../systems/audio.js';
-import { getBattlefieldProfile, getWeatherForWave, getHazardEffectAt } from '../systems/battlefieldEffects.js';
+import { getBattlefieldProfile, getWeatherForWave, getHazardEffectAt, getBattlefieldRoute } from '../systems/battlefieldEffects.js';
 
 const W = 1000;
 const H = 600;
@@ -49,6 +49,8 @@ export class PlayScene extends Phaser.Scene {
     this.path = this.battlefield.path;
     this.environment = getBattlefieldProfile(this.battlefield);
     this.weather = getWeatherForWave(this.environment, 1);
+    this.activePath = this.path;
+    this.routeOverlay = null;
 
     this.drawBattlefield();
     this.makeHud();
@@ -167,6 +169,22 @@ export class PlayScene extends Phaser.Scene {
     this.add.text(980, 565, this.mode === 'endless' ? 'ENDLESS OPERATION' : `CAMPAIGN 0${this.battlefield.number}`, {
       fontSize: '9px', color: '#d7ad62', fontStyle: 'bold', letterSpacing: 1
     }).setOrigin(1, 0).setDepth(3);
+  }
+
+  drawActiveRoute() {
+    this.routeOverlay?.destroy();
+    if (!this.activePath || this.activePath === this.path) return;
+    const graphics = this.add.graphics().setDepth(5);
+    graphics.lineStyle(34, this.battlefield.palette.roadEdge, .92).beginPath();
+    this.activePath.forEach((point, index) => index === 0 ? graphics.moveTo(point[0], point[1]) : graphics.lineTo(point[0], point[1]));
+    graphics.strokePath();
+    graphics.lineStyle(28, this.battlefield.palette.road, 1).beginPath();
+    this.activePath.forEach((point, index) => index === 0 ? graphics.moveTo(point[0], point[1]) : graphics.lineTo(point[0], point[1]));
+    graphics.strokePath();
+    graphics.lineStyle(2, this.battlefield.palette.center, .72).beginPath();
+    this.activePath.forEach((point, index) => index === 0 ? graphics.moveTo(point[0], point[1]) : graphics.lineTo(point[0], point[1]));
+    graphics.strokePath();
+    this.routeOverlay = graphics;
   }
 
   drawScenery(g) {
@@ -465,6 +483,8 @@ export class PlayScene extends Phaser.Scene {
     this.wave += 1;
     this.playAudioCue('wave');
     this.wavePlan = createWavePlan(this.wave, this.mode, this.campaignId);
+    this.activePath = getBattlefieldRoute(this.battlefield, this.environment, this.wave);
+    this.drawActiveRoute();
     this.spawnQueue = buildSpawnQueue(this.wavePlan);
     this.spawnTimer = .55;
     this.weather = getWeatherForWave(this.environment, this.wave);
@@ -480,7 +500,8 @@ export class PlayScene extends Phaser.Scene {
     const baseDefinition = ENEMY_DEFINITIONS[typeId] || ENEMY_DEFINITIONS.infantry;
     const isBoss = typeId === 'boss';
     const definition = isBoss ? { ...baseDefinition, ...this.battlefield.boss, name: this.battlefield.boss.name, layer: 'ground' } : baseDefinition;
-    const [startX, startY] = this.path[0];
+    const enemyPath = this.activePath || this.path;
+    const [startX, startY] = enemyPath[0];
     const x = position?.x ?? startX;
     const y = position?.y ?? startY;
     const scale = this.wavePlan?.healthScale || 1;
@@ -490,6 +511,7 @@ export class PlayScene extends Phaser.Scene {
       typeId, definition, x, y,
       hp, maxHp: hp,
       speed: definition.speed * (this.wavePlan?.speedScale || 1),
+      path: enemyPath,
       pathIndex: position?.pathIndex ?? 1,
       alive: true,
       isBoss,
@@ -605,8 +627,9 @@ export class PlayScene extends Phaser.Scene {
       enemy.slowTimer = Math.max(0, enemy.slowTimer - dt);
       enemy.speedBoostTimer = Math.max(0, enemy.speedBoostTimer - dt);
       enemy.armorBoostTimer = Math.max(0, enemy.armorBoostTimer - dt);
-      while (distanceLeft > 0 && enemy.pathIndex < this.path.length) {
-        const point = this.path[enemy.pathIndex];
+      const enemyPath = enemy.path || this.activePath || this.path;
+      while (distanceLeft > 0 && enemy.pathIndex < enemyPath.length) {
+        const point = enemyPath[enemy.pathIndex];
         const dx = point[0] - enemy.x;
         const dy = point[1] - enemy.y;
         const distance = Math.hypot(dx, dy);
@@ -621,7 +644,7 @@ export class PlayScene extends Phaser.Scene {
           distanceLeft = 0;
         }
       }
-      if (enemy.pathIndex >= this.path.length) {
+      if (enemy.pathIndex >= enemyPath.length) {
         this.removeEnemy(enemy);
         this.lives = Math.max(0, this.lives - (enemy.isBoss ? 4 : 1));
         this.refreshHud();
