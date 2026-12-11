@@ -201,7 +201,7 @@ export class PlayScene extends Phaser.Scene {
     graphics.lineStyle(2, this.battlefield.palette.center, .9).beginPath();
     this.activePath.forEach((point, index) => index === 0 ? graphics.moveTo(point[0], point[1]) : graphics.lineTo(point[0], point[1]));
     graphics.strokePath();
-    this.drawRouteMarkers(graphics, this.activePath);
+    this.drawRouteMarkers(graphics, this.activePath, false);
     this.routeOverlay = graphics;
   }
 
@@ -247,7 +247,7 @@ export class PlayScene extends Phaser.Scene {
     }
   }
 
-  drawRouteMarkers(g, route) {
+  drawRouteMarkers(g, route, showLabels = true) {
     if (!Array.isArray(route) || route.length < 2) return;
     // Direction chevrons sit on the road centreline and follow the active route.
     for (let index = 1; index < route.length - 1; index += 1) {
@@ -274,8 +274,10 @@ export class PlayScene extends Phaser.Scene {
     const endX = prevX + (lastX - prevX) * 0.78;
     const endY = prevY + (lastY - prevY) * 0.78;
     g.fillStyle(0xd7b477, 1).fillCircle(endX, endY, 7).lineStyle(2, 0x102638, 1).strokeCircle(endX, endY, 7);
-    this.add.text(startX, startY - 17, 'ENTRY', { fontSize: '8px', color: '#d7f0d9', fontStyle: 'bold', stroke: '#102638', strokeThickness: 3 }).setOrigin(.5).setDepth(4);
-    this.add.text(endX, endY - 17, 'EXIT', { fontSize: '8px', color: '#f2d9a7', fontStyle: 'bold', stroke: '#102638', strokeThickness: 3 }).setOrigin(.5).setDepth(4);
+    if (showLabels) {
+      this.add.text(startX, startY - 17, 'ENTRY', { fontSize: '8px', color: '#d7f0d9', fontStyle: 'bold', stroke: '#102638', strokeThickness: 3 }).setOrigin(.5).setDepth(4);
+      this.add.text(endX, endY - 17, 'EXIT', { fontSize: '8px', color: '#f2d9a7', fontStyle: 'bold', stroke: '#102638', strokeThickness: 3 }).setOrigin(.5).setDepth(4);
+    }
   }
 
   drawBattlefieldLegend() {
