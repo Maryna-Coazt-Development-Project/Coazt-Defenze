@@ -20,3 +20,11 @@ export function getViewportProfile(width, height) {
     verticalSpace: Math.max(0, (safeHeight - GAME_VIEWPORT.height * scale) / 2)
   });
 }
+
+/** Return a logical hit-area dimension that stays at least the requested
+ * number of CSS pixels after Phaser scales the fixed game canvas. */
+export function getTouchTargetSize(displayScale, minimumPixels = 44) {
+  const scale = Math.max(0.1, Number(displayScale) || 1);
+  const minimum = Math.max(1, Number(minimumPixels) || 44);
+  return Math.ceil(minimum / scale);
+}

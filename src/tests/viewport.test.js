@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { getViewportProfile } from '../game/systems/viewport.js';
+import { getViewportProfile, getTouchTargetSize } from '../game/systems/viewport.js';
 
 test('landscape laptop uses landscape profile and preserves the game aspect ratio', () => {
   const profile = getViewportProfile(1920, 1080);
@@ -28,4 +28,14 @@ test('invalid dimensions are safely clamped', () => {
   const profile = getViewportProfile(0, -10);
   assert.ok(profile.scale > 0);
   assert.ok(Number.isFinite(profile.renderedWidth));
+});
+
+test('touch targets expand in logical pixels when the game is scaled down', () => {
+  assert.equal(getTouchTargetSize(0.5), 88);
+  assert.equal(getTouchTargetSize(0.75), 59);
+});
+
+test('touch targets do not shrink below the requested CSS-pixel minimum', () => {
+  assert.equal(getTouchTargetSize(1.5), 30);
+  assert.equal(getTouchTargetSize(1, 56), 56);
 });
