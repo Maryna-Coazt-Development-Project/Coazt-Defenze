@@ -41,6 +41,16 @@ test('specialisation mechanics are represented in live combat stats', () => {
   assert.equal(getTowerStats(make('barracks', 0)).defenderHp, 1.8);
 });
 
+test('Artillery Bombardment increases firing frequency as its description promises', () => {
+  const base = upgradeTower(createTowerState('artillery', 0, 0));
+  const bombardment = specialiseTower(base, 'bombardment');
+  const baseStats = getTowerStats(base);
+  const bombardmentStats = getTowerStats(bombardment);
+  assert.ok(bombardmentStats.fireRate < baseStats.fireRate);
+  assert.ok(bombardmentStats.damage > baseStats.damage);
+  assert.ok(bombardmentStats.splashRadius > 0);
+});
+
 test('invalid specialisation choices and out-of-order upgrades are rejected', () => {
   const base = createTowerState('marksman', 0, 0);
   assert.equal(specialiseTower(base, 'sniper'), null);
