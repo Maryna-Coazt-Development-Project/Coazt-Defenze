@@ -6,7 +6,7 @@ import { getBattlefield, CAMPAIGNS } from '../data/campaigns.js';
 import { selectNearestTarget } from '../systems/targetingSystem.js';
 import { createWavePlan, buildSpawnQueue } from '../systems/waveDirector.js';
 import { calculateDamage, isTargetable } from '../systems/combatMath.js';
-import { getEnemyDefensiveStats } from '../systems/enemyScaling.js';
+import { getEnemyDefensiveStats, getSpawnHealthScale } from '../systems/enemyScaling.js';
 import { createTowerState, canAffordTower, getUpgradeCost, upgradeTower, specialiseTower, getTowerStats, getSellRefund } from '../systems/towerSystem.js';
 import { recordProgressEvent, isTowerUnlocked, getTowerUnlockRequirement } from '../systems/progression.js';
 import { getDifficulty } from '../systems/difficulty.js';
@@ -497,7 +497,7 @@ export class PlayScene extends Phaser.Scene {
     const x = position?.x ?? startX;
     const y = position?.y ?? startY;
     const scale = this.wavePlan?.healthScale || 1;
-    const healthScale = (isBoss ? scale * 1.65 : isMiniBoss ? scale * 1.3 : scale) * (this.difficulty?.healthMultiplier || 1);
+    const healthScale = getSpawnHealthScale({ waveHealthScale: scale, difficultyMultiplier: this.difficulty?.healthMultiplier || 1, isBoss, isMiniBoss });
     const hp = Math.max(1, Math.ceil(definition.health * healthScale));
     const defensiveStats = getEnemyDefensiveStats(definition, healthScale);
     const enemy = {
