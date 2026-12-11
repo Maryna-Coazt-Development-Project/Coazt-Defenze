@@ -75,9 +75,9 @@ export class MainMenuScene extends Phaser.Scene {
     const backdrop = this.add.rectangle(0, 0, 1000, 600, 0x020912, .82).setInteractive();
     const card = this.add.rectangle(0, 0, 620, 470, 0x0b1d2b, .99).setStrokeStyle(2, 0xd8b477);
     const title = this.add.text(0, -205, 'FIELD RECORDS & ACHIEVEMENTS', { fontSize: '21px', color: '#e7c887', fontStyle: 'bold' }).setOrigin(.5);
-    const statsText = 'ENEMIES DEFEATED  ' + progress.totalKills + '     TOWERS BUILT  ' + progress.towersBuilt + '\\nWAVES CLEARED  ' + progress.wavesCleared + '       BOSSES DEFEATED  ' + progress.bossesDefeated + '\\nCAMPAIGNS COMPLETED  ' + progress.campaignsCompleted + '   BEST ENDLESS WAVE  ' + progress.highestEndlessWave;
+    const statsText = 'ENEMIES DEFEATED  ' + progress.totalKills + '     TOWERS BUILT  ' + progress.towersBuilt + '\nWAVES CLEARED  ' + progress.wavesCleared + '       BOSSES DEFEATED  ' + progress.bossesDefeated + '\nCAMPAIGNS COMPLETED  ' + progress.campaignsCompleted + '   BEST ENDLESS WAVE  ' + progress.highestEndlessWave;
     const stats = this.add.text(-270, -160, statsText, { fontSize: '11px', color: '#c5d5dc', lineSpacing: 8 });
-    const rows = ACHIEVEMENTS.map(achievement => (unlocked.has(achievement.id) ? '✓  ' : '○  ') + achievement.title + ' — ' + achievement.description).join('\\n');
+    const rows = ACHIEVEMENTS.map(achievement => (unlocked.has(achievement.id) ? '✓  ' : '○  ') + achievement.title + ' — ' + achievement.description).join('\n');
     const list = this.add.text(-270, -65, rows, { fontSize: '12px', color: '#edf3f6', lineSpacing: 13, wordWrap: { width: 540 } });
     const close = this.add.text(0, 202, 'CLOSE', { fontSize: '13px', color: '#101a20', backgroundColor: '#d8b477', padding: { x: 30, y: 10 }, fontStyle: 'bold' }).setOrigin(.5).setInteractive({ useHandCursor: true });
     close.on('pointerdown', () => panel.destroy());
