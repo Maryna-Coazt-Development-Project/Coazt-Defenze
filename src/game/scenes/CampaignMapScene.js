@@ -52,9 +52,7 @@ export class CampaignMapScene extends Phaser.Scene {
       }).setOrigin(.5, 0);
       const hit = this.add.circle(x, y, 39, 0xffffff, 0).setInteractive({ useHandCursor: true });
       hit.on('pointerdown', () => this.showRegion(index));
-      marker.add(hit);
-      marker.add(name);
-      marker.add(state);
+      // Name and status labels are already positioned in world coordinates.
     });
 
     this.add.text(50, 548, 'SELECT A REGION TO VIEW ITS CONNECTED OPERATION NODE.', {
