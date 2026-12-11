@@ -570,11 +570,12 @@ export class PlayScene extends Phaser.Scene {
       detail.fillStyle(0x293642, .8).fillRect(-5, 5, 10, 3);
     }
     container.add([shadow, body, detail]);
-    const barWidth = isBoss ? 68 : 34;
-    const barY = isBoss ? -radius - 14 : -radius - 10;
-    const barBack = this.add.rectangle(enemy.x, enemy.y + (enemy.definition.layer === 'air' ? -24 : 0) + barY, barWidth, isBoss ? 7 : 5, 0x351f25).setDepth(27);
-    const bar = this.add.rectangle(enemy.x - barWidth / 2, enemy.y + (enemy.definition.layer === 'air' ? -24 : 0) + barY, barWidth, isBoss ? 7 : 5, isBoss ? 0xf0c66d : 0xe87968).setOrigin(0, .5).setDepth(28);
-    const label = isBoss ? this.add.text(enemy.x, enemy.y - radius - 28, enemy.definition.name.toUpperCase(), { fontSize: '8px', color: '#f3d69b', fontStyle: 'bold' }).setOrigin(.5).setDepth(29) : null;
+    const barWidth = isBoss ? 68 : isMiniBoss ? 56 : 34;
+    const barY = isBoss ? -radius - 14 : isMiniBoss ? -radius - 12 : -radius - 10;
+    const barHeight = isBoss || isMiniBoss ? 7 : 5;
+    const barBack = this.add.rectangle(enemy.x, enemy.y + (enemy.definition.layer === 'air' ? -24 : 0) + barY, barWidth, barHeight, 0x351f25).setDepth(27);
+    const bar = this.add.rectangle(enemy.x - barWidth / 2, enemy.y + (enemy.definition.layer === 'air' ? -24 : 0) + barY, barWidth, barHeight, isBoss || isMiniBoss ? 0xf0c66d : 0xe87968).setOrigin(0, .5).setDepth(28);
+    const label = isBoss || isMiniBoss ? this.add.text(enemy.x, enemy.y - radius - 28, enemy.definition.name.toUpperCase(), { fontSize: '8px', color: '#f3d69b', fontStyle: 'bold' }).setOrigin(.5).setDepth(29) : null;
     const visual = { container, barBack, bar, label, barWidth, barY };
     this.positionEnemyVisual(enemy, visual);
     return visual;
@@ -707,10 +708,10 @@ export class PlayScene extends Phaser.Scene {
       });
       enemy.hp = Math.min(enemy.maxHp, enemy.hp + enemy.maxHp * (enemy.isMiniBoss ? .02 : .035));
       this.positionEnemyVisual(enemy, enemy.visual);
-      this.setNotice('VERDANT MATRIARCH · RESTORATION PULSE');
+      this.setNotice(`${enemy.definition.name.toUpperCase()} · RESTORATION PULSE`);
     } else if (ability === 'armor') {
       enemy.armorBoostTimer = enemy.isMiniBoss ? 2.5 : 3.5;
-      this.setNotice('DUNE COLOSSUS · ARMOURED SHELL');
+      this.setNotice(`${enemy.definition.name.toUpperCase()} · ARMOURED SHELL`);
     } else if (ability === 'frost') {
       enemy.speedBoostTimer = 2.8;
       this.setNotice('FROST WYRM · GLACIAL SURGE');
