@@ -17,6 +17,7 @@ import { playCue } from '../systems/audio.js';
 import { getBattlefieldProfile, getWeatherForWave, getHazardEffectAt, getBattlefieldRoute } from '../systems/battlefieldEffects.js';
 import { applyCastleBreach } from '../systems/castleSystem.js';
 import { generateTerrainDetails, getBattlefieldLegend, getBattlefieldBiomeStyle } from '../systems/battlefieldArt.js';
+import { getCombatHudProgress } from '../systems/combatHud.js';
 
 const W = 1000;
 const H = 600;
@@ -336,21 +337,67 @@ export class PlayScene extends Phaser.Scene {
   }
 
   makeHud() {
-    this.add.rectangle(W / 2, 30, W, 60, 0x07111d, .97).setDepth(30);
-    this.hTitle = this.add.text(18, 10, this.mode === 'endless' ? 'ENDLESS DEFENCE' : this.battlefield.title.toUpperCase(), { fontSize: '12px', color: '#e7c887', fontStyle: 'bold' }).setDepth(31);
-    this.hWave = this.add.text(300, 17, 'WAVE 0', { fontSize: '13px', color: '#edf3fa', fontStyle: 'bold' }).setDepth(31);
-    this.hScore = this.add.text(420, 17, 'SCORE 0', { fontSize: '12px', color: '#c7d6df', fontStyle: 'bold' }).setDepth(31);
-    this.hCredits = this.add.text(545, 17, `GOLD ${this.credits}`, { fontSize: '12px', color: '#e7c887', fontStyle: 'bold' }).setDepth(31);
-    this.hLives = this.add.text(665, 17, `BASE ${this.lives}`, { fontSize: '12px', color: '#e69b91', fontStyle: 'bold' }).setDepth(31);
+    const ink = 0x071522;
+    const trim = 0xd7b477;
+    this.add.rectangle(W / 2, 34, W, 68, ink, .98).setDepth(30);
+    this.add.rectangle(W / 2, 67, W, 2, trim, .52).setDepth(30);
+    this.add.rectangle(16, 34, 3, 34, trim, .95).setDepth(31);
 
-    this.waveButton = this.add.rectangle(842, 30, 132, 40, 0xd7ad62).setStrokeStyle(1, 0xf1d39a).setInteractive({ useHandCursor: true }).setDepth(32);
-    this.waveButtonText = this.add.text(842, 30, 'START WAVE 1', { fontSize: '10px', color: '#101a20', fontStyle: 'bold' }).setOrigin(.5).setDepth(33);
+    this.hTitle = this.add.text(28, 12, this.mode === 'endless' ? 'ENDLESS DEFENCE' : this.battlefield.title.toUpperCase(), {
+      fontSize: '12px', color: '#e7c887', fontStyle: 'bold', letterSpacing: 1
+    }).setDepth(31);
+    this.hMode = this.add.text(28, 34, this.mode === 'endless' ? 'SURVIVAL OPERATION' : `CAMPAIGN 0${this.battlefield.number}  ·  ${this.battlefield.biome.toUpperCase()}`, {
+      fontSize: '8px', color: '#9fb4bd', fontStyle: 'bold', letterSpacing: .8
+    }).setDepth(31);
+
+    const metric = (x, label, value, color, width = 94) => {
+      this.add.rectangle(x + width / 2, 31, width, 40, 0x102638, .94).setStrokeStyle(1, 0x557181, .62).setDepth(31);
+      this.add.text(x + 9, 15, label, { fontSize: '7px', color: '#8fa8b4', fontStyle: 'bold', letterSpacing: 1 }).setDepth(32);
+      return this.add.text(x + 9, 34, value, { fontSize: '13px', color, fontStyle: 'bold' }).setDepth(32);
+    };
+    this.hWave = metric(265, 'WAVE', '0', '#edf3fa', 72);
+    this.hScore = metric(344, 'SCORE', '0', '#c7d6df', 94);
+    this.hCredits = metric(445, 'GOLD', String(this.credits), '#e7c887', 92);
+    this.hLives = metric(544, 'BASE', String(this.lives), '#e69b91', 82);
+
+    this.waveButton = this.add.rectangle(790, 32, 148, 42, trim).setStrokeStyle(1, 0xf1d39a).setInteractive({ useHandCursor: true }).setDepth(32);
+    this.waveButtonText = this.add.text(790, 32, 'START WAVE 1', { fontSize: '10px', color: '#101a20', fontStyle: 'bold', letterSpacing: .6 }).setOrigin(.5).setDepth(33);
     this.waveButton.on('pointerdown', () => this.startWave());
-    const pause = this.add.rectangle(957, 30, 76, 40, 0x1b3447).setStrokeStyle(1, 0x7995a5).setInteractive({ useHandCursor: true }).setDepth(32);
-    this.add.text(957, 30, 'PAUSE', { fontSize: '10px', color: '#edf3f6', fontStyle: 'bold' }).setOrigin(.5).setDepth(33);
-    pause.on('pointerdown', () => this.togglePause());
+    this.pauseButton = this.add.rectangle(930, 32, 112, 42, 0x1b3447).setStrokeStyle(1, 0x7995a5).setInteractive({ useHandCursor: true }).setDepth(32);
+    this.pauseButtonText = this.add.text(930, 32, 'Ⅱ  PAUSE', { fontSize: '10px', color: '#edf3f6', fontStyle: 'bold' }).setOrigin(.5).setDepth(33);
+    this.pauseButton.on('pointerdown', () => this.togglePause());
 
-    this.notice = this.add.text(W / 2, 75, '', { fontSize: '11px', color: '#f0d7aa', backgroundColor: '#0b1a28', padding: { x: 12, y: 7 }, fontStyle: 'bold', letterSpacing: 1 }).setOrigin(.5, 0).setDepth(30);
+    this.hWaveStatus = this.add.text(265, 56, 'FIELD READY', { fontSize: '7px', color: '#9fb4bd', fontStyle: 'bold', letterSpacing: .7 }).setDepth(33);
+    this.hWaveProgress = this.add.graphics().setDepth(32);
+    this.hHostiles = this.add.text(735, 56, 'HOSTILES 0', { fontSize: '8px', color: '#e6a69a', fontStyle: 'bold' }).setOrigin(1, 0).setDepth(33);
+    this.notice = this.add.text(W / 2, 78, '', {
+      fontSize: '10px', color: '#f0d7aa', backgroundColor: '#0b1a28', padding: { x: 12, y: 6 },
+      fontStyle: 'bold', letterSpacing: .8
+    }).setOrigin(.5, 0).setDepth(30);
+    this.updateCombatHud();
+  }
+
+  updateCombatHud() {
+    if (!this.hWaveProgress) return;
+    const total = Math.max(0, this.wavePlan?.count || 0);
+    const remaining = this.spawnQueue.length + this.enemies.filter(enemy => enemy.alive).length;
+    const resolved = total > 0 ? Math.max(0, Math.min(total, total - remaining)) : 0;
+    const progress = total > 0 ? resolved / total : 0;
+    const barX = 265;
+    const barY = 69;
+    const barWidth = 440;
+    this.hWaveProgress.clear();
+    this.hWaveProgress.fillStyle(0x294351, .95).fillRoundedRect(barX, barY, barWidth, 4, 2);
+    if (progress > 0) this.hWaveProgress.fillStyle(0xd7b477, 1).fillRoundedRect(barX, barY, Math.max(3, barWidth * progress), 4, 2);
+    const hostileCount = this.enemies.filter(enemy => enemy.alive).length + this.spawnQueue.length;
+    this.hHostiles?.setText(this.waveActive ? `HOSTILES ${hostileCount}` : 'HOSTILES 0');
+    this.hWaveStatus?.setText(this.waveActive
+      ? `WAVE PROGRESS  ${resolved}/${total}`
+      : this.ended ? 'OPERATION COMPLETE' : 'FIELD READY  ·  DEFENCES MAY BE BUILT');
+    this.hWave?.setText(String(this.wave));
+    this.hScore?.setText(this.score.toLocaleString());
+    this.hCredits?.setText(String(this.credits));
+    this.hLives?.setText(String(this.lives));
   }
 
   makePads() {
