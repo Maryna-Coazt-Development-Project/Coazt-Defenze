@@ -499,13 +499,14 @@ export class PlayScene extends Phaser.Scene {
   spawnEnemy(typeId, position = null, summoned = false) {
     const baseDefinition = ENEMY_DEFINITIONS[typeId] || ENEMY_DEFINITIONS.infantry;
     const isBoss = typeId === 'boss';
+    const isMiniBoss = Boolean(baseDefinition.miniBoss);
     const definition = isBoss ? { ...baseDefinition, ...this.battlefield.boss, name: this.battlefield.boss.name, layer: 'ground' } : baseDefinition;
     const enemyPath = this.activePath || this.path;
     const [startX, startY] = enemyPath[0];
     const x = position?.x ?? startX;
     const y = position?.y ?? startY;
     const scale = this.wavePlan?.healthScale || 1;
-    const healthScale = (isBoss ? scale * 1.65 : scale) * (this.difficulty?.healthMultiplier || 1);
+    const healthScale = (isBoss ? scale * 1.65 : isMiniBoss ? scale * 1.3 : scale) * (this.difficulty?.healthMultiplier || 1);
     const hp = Math.max(1, Math.ceil(definition.health * healthScale));
     const enemy = {
       typeId, definition, x, y,
@@ -515,8 +516,9 @@ export class PlayScene extends Phaser.Scene {
       pathIndex: position?.pathIndex ?? 1,
       alive: true,
       isBoss,
+      isMiniBoss,
       summoned,
-      bossAbilityTimer: 6,
+      bossAbilityTimer: isMiniBoss ? 5 : 6,
       supportTimer: 1.4,
       regenTimer: 1.1,
       shieldHp: definition.shield || 0,
@@ -535,18 +537,19 @@ export class PlayScene extends Phaser.Scene {
 
   drawEnemy(enemy) {
     const isBoss = enemy.isBoss;
-    const radius = isBoss ? 24 : enemy.typeId === 'elite' ? 16 : 11;
+    const isMiniBoss = enemy.isMiniBoss;
+    const radius = isBoss ? 24 : isMiniBoss ? 19 : enemy.typeId === 'elite' ? 16 : 11;
     const container = this.add.container(0, 0).setDepth(enemy.definition.layer === 'air' ? 24 : 18);
     const shadow = this.add.ellipse(0, 13, radius * 2.3, radius * .85, 0x000000, .28);
     const color = enemy.definition.color || 0xc85c58;
-    const body = this.add.circle(0, 0, radius, color).setStrokeStyle(isBoss ? 3 : 2, isBoss ? 0xf0d394 : 0x263440);
+    const body = this.add.circle(0, 0, radius, color).setStrokeStyle(isBoss || isMiniBoss ? 3 : 2, isBoss || isMiniBoss ? 0xf0d394 : 0x263440);
     const detail = this.add.graphics();
     if (enemy.typeId === 'scout') {
       detail.fillStyle(0x3a3030, 1).fillTriangle(-6, 5, 0, -8, 7, 5);
-    } else if (enemy.typeId === 'armored' || enemy.typeId === 'elite' || isBoss) {
+    } else if (enemy.typeId === 'armored' || enemy.typeId === 'elite' || isBoss || isMiniBoss) {
       detail.lineStyle(isBoss ? 3 : 2, 0xe7d5b1, .85).strokeCircle(0, 0, radius - 4);
       detail.fillStyle(0x293642, .8).fillRect(-4, -2, 8, 4);
-      if (isBoss) {
+      if (isBoss || isMiniBoss) {
         detail.fillStyle(0xe2c27f, 1).fillTriangle(-16, -radius + 8, -9, -radius - 8, -2, -radius + 8);
         detail.fillStyle(0xe2c27f, 1).fillTriangle(2, -radius + 8, 9, -radius - 8, 16, -radius + 8);
       }
@@ -567,11 +570,12 @@ export class PlayScene extends Phaser.Scene {
       detail.fillStyle(0x293642, .8).fillRect(-5, 5, 10, 3);
     }
     container.add([shadow, body, detail]);
-    const barWidth = isBoss ? 68 : 34;
-    const barY = isBoss ? -radius - 14 : -radius - 10;
-    const barBack = this.add.rectangle(enemy.x, enemy.y + (enemy.definition.layer === 'air' ? -24 : 0) + barY, barWidth, isBoss ? 7 : 5, 0x351f25).setDepth(27);
-    const bar = this.add.rectangle(enemy.x - barWidth / 2, enemy.y + (enemy.definition.layer === 'air' ? -24 : 0) + barY, barWidth, isBoss ? 7 : 5, isBoss ? 0xf0c66d : 0xe87968).setOrigin(0, .5).setDepth(28);
-    const label = isBoss ? this.add.text(enemy.x, enemy.y - radius - 28, enemy.definition.name.toUpperCase(), { fontSize: '8px', color: '#f3d69b', fontStyle: 'bold' }).setOrigin(.5).setDepth(29) : null;
+    const barWidth = isBoss ? 68 : isMiniBoss ? 56 : 34;
+    const barY = isBoss ? -radius - 14 : isMiniBoss ? -radius - 12 : -radius - 10;
+    const barHeight = isBoss || isMiniBoss ? 7 : 5;
+    const barBack = this.add.rectangle(enemy.x, enemy.y + (enemy.definition.layer === 'air' ? -24 : 0) + barY, barWidth, barHeight, 0x351f25).setDepth(27);
+    const bar = this.add.rectangle(enemy.x - barWidth / 2, enemy.y + (enemy.definition.layer === 'air' ? -24 : 0) + barY, barWidth, barHeight, isBoss || isMiniBoss ? 0xf0c66d : 0xe87968).setOrigin(0, .5).setDepth(28);
+    const label = isBoss || isMiniBoss ? this.add.text(enemy.x, enemy.y - radius - 28, enemy.definition.name.toUpperCase(), { fontSize: '8px', color: '#f3d69b', fontStyle: 'bold' }).setOrigin(.5).setDepth(29) : null;
     const visual = { container, barBack, bar, label, barWidth, barY };
     this.positionEnemyVisual(enemy, visual);
     return visual;
@@ -646,7 +650,7 @@ export class PlayScene extends Phaser.Scene {
       }
       if (enemy.pathIndex >= enemyPath.length) {
         this.removeEnemy(enemy);
-        this.lives = Math.max(0, this.lives - (enemy.isBoss ? 4 : 1));
+        this.lives = Math.max(0, this.lives - (enemy.isBoss ? 4 : enemy.isMiniBoss ? 2 : 1));
         this.refreshHud();
         if (this.lives <= 0) this.showDefeat();
         continue;
@@ -684,30 +688,30 @@ export class PlayScene extends Phaser.Scene {
         });
       }
     }
-    if (!enemy.isBoss) return;
+    if (!enemy.isBoss && !enemy.isMiniBoss) return;
     enemy.bossAbilityTimer -= dt;
     if (enemy.bossAbilityTimer > 0) return;
-    enemy.bossAbilityTimer = 7;
+    enemy.bossAbilityTimer = enemy.isMiniBoss ? 8 : 7;
     const ability = enemy.definition.ability;
     if ((ability === 'reinforce' || ability === 'summon') && this.enemies.length < 52) {
-      const summonCount = ability === 'reinforce' ? 3 : 2;
+      const summonCount = enemy.isMiniBoss ? 2 : ability === 'reinforce' ? 3 : 2;
       for (let i = 0; i < summonCount; i += 1) {
         this.spawnEnemy('scout', { x: enemy.x - 12 * (i + 1), y: enemy.y, pathIndex: enemy.pathIndex }, true);
       }
       this.setNotice(`${enemy.definition.name.toUpperCase()} ${enemy.definition.abilityLabel.toUpperCase()}`);
     } else if (ability === 'heal') {
       this.enemies.forEach(ally => {
-        if (ally !== enemy && ally.alive && Math.hypot(ally.x - enemy.x, ally.y - enemy.y) < 135) {
-          ally.hp = Math.min(ally.maxHp, ally.hp + ally.maxHp * .12);
+        if (ally !== enemy && ally.alive && Math.hypot(ally.x - enemy.x, ally.y - enemy.y) < (enemy.isMiniBoss ? 105 : 135)) {
+          ally.hp = Math.min(ally.maxHp, ally.hp + ally.maxHp * (enemy.isMiniBoss ? .07 : .12));
           this.positionEnemyVisual(ally, ally.visual);
         }
       });
-      enemy.hp = Math.min(enemy.maxHp, enemy.hp + enemy.maxHp * .035);
+      enemy.hp = Math.min(enemy.maxHp, enemy.hp + enemy.maxHp * (enemy.isMiniBoss ? .02 : .035));
       this.positionEnemyVisual(enemy, enemy.visual);
-      this.setNotice('VERDANT MATRIARCH · RESTORATION PULSE');
+      this.setNotice(`${enemy.definition.name.toUpperCase()} · RESTORATION PULSE`);
     } else if (ability === 'armor') {
-      enemy.armorBoostTimer = 3.5;
-      this.setNotice('DUNE COLOSSUS · ARMOURED SHELL');
+      enemy.armorBoostTimer = enemy.isMiniBoss ? 2.5 : 3.5;
+      this.setNotice(`${enemy.definition.name.toUpperCase()} · ARMOURED SHELL`);
     } else if (ability === 'frost') {
       enemy.speedBoostTimer = 2.8;
       this.setNotice('FROST WYRM · GLACIAL SURGE');

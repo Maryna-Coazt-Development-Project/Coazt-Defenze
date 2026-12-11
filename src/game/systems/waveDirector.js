@@ -58,6 +58,10 @@ export function createWavePlan(waveNumber, mode = 'campaign', campaignId = 'camp
   const bossWave = wave % 10 === 0;
   const massAssault = wave % 5 === 0 && !bossWave;
   const groups = bossWave ? bossAssaultGroups(wave) : massAssault ? massAssaultGroups(wave) : normalGroups(wave, baseCount);
+  if (massAssault) {
+    const miniBosses = ['mini_brute', 'mini_shaman', 'mini_warden'];
+    groups.push({ typeId: miniBosses[(Math.floor(wave / 5) - 1) % miniBosses.length], count: 1 });
+  }
   const count = groups.reduce((total, group) => total + group.count, 0);
   const cycle = Math.floor((wave - 1) / 10);
 
@@ -66,7 +70,7 @@ export function createWavePlan(waveNumber, mode = 'campaign', campaignId = 'camp
     mode: mode === 'endless' ? 'endless' : 'campaign',
     campaignId: battlefield.id,
     event: bossWave ? 'boss-assault' : massAssault ? 'mass-assault' : 'standard',
-    eventLabel: bossWave ? 'BOSS ASSAULT' : massAssault ? 'MASS ASSAULT' : 'ENEMY WAVE',
+    eventLabel: bossWave ? 'BOSS ASSAULT' : massAssault ? 'MINI-BOSS ASSAULT' : 'ENEMY WAVE',
     bossWave,
     massAssault,
     bossId: bossWave ? battlefield.bossId : null,
