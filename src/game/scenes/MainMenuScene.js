@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { attachSceneIdentity } from '../systems/designSystem.js';
+import { attachSceneIdentity, createIdentityButton } from '../systems/designSystem.js';
 import { attachAdaptiveViewport } from '../systems/viewport.js';
 import { hasGameSave, getGameSave } from '../systems/gameSave.js';
 import { getProgressSnapshot, ACHIEVEMENTS } from '../systems/progression.js';
