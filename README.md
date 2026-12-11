@@ -6,7 +6,7 @@ Coazt Defenze is an original browser-based tower-defence game built with Phaser 
 
 - Five handcrafted campaign battlefields, each with ten waves and a unique boss encounter.
 - Three selectable Endless battlefields: Stormfront Frontier, Sunscar Expanse, and Frostbound Ridge.
-- Six tower classes: Marksman, Artillery, Arcane, Barracks, Frost, and Tesla.
+- Six tower classes: Marksman, Artillery, Arcane, and Barracks are available at the start; Frost unlocks after three cleared waves and Tesla unlocks after a boss defeat.
 - Tower upgrades, branching specialisations, tower selling, and a castle upgrade system.
 - Enemy roles include scouts, raiders, armoured units, flyers, support units, elites, shieldbearers, regenerators, and bosses.
 - Easy, Normal, and Hard difficulty settings.
