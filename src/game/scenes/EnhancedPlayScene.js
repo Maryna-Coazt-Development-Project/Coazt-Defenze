@@ -4,7 +4,6 @@ import { getTowerVisualProfile } from '../data/towerVisuals.js';
 import { getTowerStats, getUpgradeCost, specialiseTower, getSellRefund } from '../systems/towerSystem.js';
 import { createCastleState, getCastleUpgradeCost, upgradeCastle } from '../systems/castleSystem.js';
 import { completeCampaign } from '../systems/campaignProgression.js';
-import { clearGameSave } from '../systems/gameSave.js';
 
 export class EnhancedPlayScene extends PlayScene {
   constructor() { super(); }
@@ -153,32 +152,6 @@ export class EnhancedPlayScene extends PlayScene {
   refreshHud() {
     super.refreshHud();
     if (this.hLives) this.hLives.setText(`CASTLE ${this.lives}/${this.castleState?.maxLives || 5}`);
-  }
-
-  removeEnemy(enemy) {
-    const breached = Boolean(enemy?.alive && enemy.pathIndex >= this.path.length);
-    super.removeEnemy(enemy);
-    if (breached && enemy.isBoss && !this.ended) {
-      this.bossBreach = true;
-      this.lives = 0;
-      this.refreshHud();
-      this.showDefeat();
-    }
-  }
-
-  showDefeat() {
-    if (this.ended) return;
-    clearGameSave();
-    if (this.bossBreach) {
-      this.ended = true;
-      this.waveActive = false;
-      this.showResultPanel('THE BOSS BREACHED THE CASTLE', `COMMAND BASE DESTROYED  ·  REACHED WAVE ${this.wave}`, [
-        { label: 'REDEPLOY', callback: () => this.scene.restart({ accessMode: this.accessMode, mode: this.mode, campaignId: this.campaignId }), primary: true },
-        { label: 'OPERATIONS', callback: () => this.scene.start('ModeSelectScene') }
-      ]);
-      return;
-    }
-    super.showDefeat();
   }
 
   showVictory() {
