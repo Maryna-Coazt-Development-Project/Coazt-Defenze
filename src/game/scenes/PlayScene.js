@@ -16,6 +16,7 @@ import { shouldShowTutorial, markTutorialSeen } from '../systems/tutorial.js';
 import { playCue } from '../systems/audio.js';
 import { getBattlefieldProfile, getWeatherForWave, getHazardEffectAt, getBattlefieldRoute } from '../systems/battlefieldEffects.js';
 import { applyCastleBreach } from '../systems/castleSystem.js';
+import { generateTerrainDetails, getBattlefieldLegend, getBattlefieldBiomeStyle } from '../systems/battlefieldArt.js';
 
 const W = 1000;
 const H = 600;
@@ -92,7 +93,7 @@ export class PlayScene extends Phaser.Scene {
       const pad = this.pads[savedTower.padIndex];
       if (!pad || pad.built || !TOWER_DEFINITIONS[savedTower.typeId]) continue;
       pad.built = true;
-      [pad.ring, pad.core, pad.plus, pad.zone].forEach(object => object?.destroy());
+      [pad.ring, pad.core, pad.plus, pad.label, pad.zone].forEach(object => object?.destroy());
       const tower = createTowerState(savedTower.typeId, pad.x, pad.y);
       Object.assign(tower, { level: savedTower.level, specialisation: savedTower.specialisation || null, totalSpent: savedTower.totalSpent });
       tower.pad = pad;
@@ -153,16 +154,21 @@ export class PlayScene extends Phaser.Scene {
       g.strokePath();
     }
 
+    this.drawTerrainDetails(g);
     this.drawScenery(g);
+    g.lineStyle(56, p.roadEdge, 0.42).beginPath();
+    this.path.forEach((point, index) => index === 0 ? g.moveTo(point[0], point[1]) : g.lineTo(point[0], point[1]));
+    g.strokePath();
     g.lineStyle(50, p.roadEdge, 1).beginPath();
     this.path.forEach((point, index) => index === 0 ? g.moveTo(point[0], point[1]) : g.lineTo(point[0], point[1]));
     g.strokePath();
     g.lineStyle(42, p.road, 1).beginPath();
     this.path.forEach((point, index) => index === 0 ? g.moveTo(point[0], point[1]) : g.lineTo(point[0], point[1]));
     g.strokePath();
-    g.lineStyle(2, p.center, .56).beginPath();
+    g.lineStyle(2, p.center, .72).beginPath();
     this.path.forEach((point, index) => index === 0 ? g.moveTo(point[0], point[1]) : g.lineTo(point[0], point[1]));
     g.strokePath();
+    this.drawRouteMarkers(g, this.path);
 
     this.environment.hazards.forEach(hazard => {
       g.fillStyle(hazard.color, .18).fillCircle(hazard.x, hazard.y, hazard.radius);
@@ -173,10 +179,11 @@ export class PlayScene extends Phaser.Scene {
     g.fillStyle(0xd7ad62, 1).fillCircle(this.path[0][0] + 22, this.path[0][1], 13);
     g.fillStyle(0x172630, 1).fillCircle(this.path[0][0] + 22, this.path[0][1], 6);
     this.drawCommandBase(g);
-    this.add.text(20, 565, `${this.battlefield.title.toUpperCase()}  /  ${this.battlefield.biome.toUpperCase()}`, {
+    this.drawBattlefieldLegend();
+    this.add.text(20, 578, `${this.battlefield.title.toUpperCase()}  /  ${this.battlefield.biome.toUpperCase()}`, {
       fontSize: '9px', color: '#d1e0e5', fontStyle: 'bold', letterSpacing: 1
     }).setDepth(3);
-    this.add.text(980, 565, this.mode === 'endless' ? 'ENDLESS OPERATION' : `CAMPAIGN 0${this.battlefield.number}`, {
+    this.add.text(980, 578, this.mode === 'endless' ? 'ENDLESS OPERATION' : `CAMPAIGN 0${this.battlefield.number}`, {
       fontSize: '9px', color: '#d7ad62', fontStyle: 'bold', letterSpacing: 1
     }).setOrigin(1, 0).setDepth(3);
   }
@@ -191,10 +198,102 @@ export class PlayScene extends Phaser.Scene {
     graphics.lineStyle(28, this.battlefield.palette.road, 1).beginPath();
     this.activePath.forEach((point, index) => index === 0 ? graphics.moveTo(point[0], point[1]) : graphics.lineTo(point[0], point[1]));
     graphics.strokePath();
-    graphics.lineStyle(2, this.battlefield.palette.center, .72).beginPath();
+    graphics.lineStyle(2, this.battlefield.palette.center, .9).beginPath();
     this.activePath.forEach((point, index) => index === 0 ? graphics.moveTo(point[0], point[1]) : graphics.lineTo(point[0], point[1]));
     graphics.strokePath();
+    this.drawRouteMarkers(graphics, this.activePath, false);
     this.routeOverlay = graphics;
+  }
+
+
+  drawTerrainDetails(g) {
+    const details = generateTerrainDetails(this.battlefield);
+    const { biome, contourColor } = getBattlefieldBiomeStyle(this.battlefield);
+    // Subtle elevation contours make the terrain read as a place, not a flat grid.
+    for (let band = 0; band < 4; band += 1) {
+      const baseY = 118 + band * 104;
+      const points = [];
+      for (let step = 0; step <= 12; step += 1) {
+        const x = 12 + step * 81;
+        const wave = Math.sin((step * 0.72) + band * 1.4 + this.battlefield.number) * (10 + band * 2);
+        points.push([x, baseY + wave]);
+      }
+      g.lineStyle(1, contourColor, 0.13 - band * 0.015);
+      for (let index = 1; index < points.length; index += 1) {
+        g.lineBetween(points[index - 1][0], points[index - 1][1], points[index][0], points[index][1]);
+      }
+    }
+    for (const mark of details) {
+      const { x, y, size, tone } = mark;
+      const alpha = [0.2, 0.3, 0.38][tone] || 0.25;
+      if (biome === 'desert' && mark.type === 'dune') {
+        g.lineStyle(2 * size, mark.color, alpha).beginPath().arc(x, y, 9 * size, 205, 335, false).strokePath();
+      } else if (biome === 'frozen' && (mark.type === 'ice' || mark.type === 'crystal')) {
+        g.fillStyle(mark.color, alpha).fillPoints([
+          { x, y: y - 7 * size }, { x: x + 4 * size, y },
+          { x, y: y + 7 * size }, { x: x - 4 * size, y }
+        ], true);
+      } else if (biome === 'ruins' && mark.type === 'rubble') {
+        g.fillStyle(mark.color, alpha).fillPoints([
+          { x: x - 5 * size, y: y + 3 * size }, { x: x - 2 * size, y: y - 4 * size },
+          { x: x + 5 * size, y: y - 2 * size }, { x: x + 6 * size, y: y + 4 * size }
+        ], true);
+      } else if (mark.type === 'shell' || mark.type === 'pebble' || mark.type === 'tile') {
+        g.fillStyle(mark.color, alpha).fillEllipse(x, y, 7 * size, 4 * size);
+      } else {
+        g.lineStyle(2 * size, mark.color, alpha).lineBetween(x - 4 * size, y + 2 * size, x + 4 * size, y - 2 * size);
+        g.lineStyle(1 * size, mark.color, alpha * 0.8).lineBetween(x - 2 * size, y + 4 * size, x + 2 * size, y);
+      }
+    }
+  }
+
+  drawRouteMarkers(g, route, showLabels = true) {
+    if (!Array.isArray(route) || route.length < 2) return;
+    // Direction chevrons sit on the road centreline and follow the active route.
+    for (let index = 1; index < route.length - 1; index += 1) {
+      const [ax, ay] = route[index - 1];
+      const [bx, by] = route[index];
+      const t = 0.56;
+      const x = ax + (bx - ax) * t;
+      const y = ay + (by - ay) * t;
+      const angle = Math.atan2(by - ay, bx - ax);
+      const length = 8;
+      const wing = 5;
+      const tip = { x: x + Math.cos(angle) * length, y: y + Math.sin(angle) * length };
+      const left = { x: x - Math.cos(angle) * length * 0.65 + Math.cos(angle + Math.PI / 2) * wing, y: y - Math.sin(angle) * length * 0.65 + Math.sin(angle + Math.PI / 2) * wing };
+      const right = { x: x - Math.cos(angle) * length * 0.65 - Math.cos(angle + Math.PI / 2) * wing, y: y - Math.sin(angle) * length * 0.65 - Math.sin(angle + Math.PI / 2) * wing };
+      g.fillStyle(this.battlefield.palette.center, 0.82).fillPoints([tip, left, right], true);
+    }
+    const [firstX, firstY] = route[0];
+    const [nextX, nextY] = route[1];
+    const startX = firstX + (nextX - firstX) * 0.18;
+    const startY = firstY + (nextY - firstY) * 0.18;
+    g.fillStyle(0x8fc4a5, 1).fillCircle(startX, startY, 7).lineStyle(2, 0x102638, 1).strokeCircle(startX, startY, 7);
+    const [lastX, lastY] = route[route.length - 1];
+    const [prevX, prevY] = route[route.length - 2];
+    const endX = prevX + (lastX - prevX) * 0.78;
+    const endY = prevY + (lastY - prevY) * 0.78;
+    g.fillStyle(0xd7b477, 1).fillCircle(endX, endY, 7).lineStyle(2, 0x102638, 1).strokeCircle(endX, endY, 7);
+    if (showLabels) {
+      this.add.text(startX, startY - 17, 'ENTRY', { fontSize: '8px', color: '#d7f0d9', fontStyle: 'bold', stroke: '#102638', strokeThickness: 3 }).setOrigin(.5).setDepth(4);
+      this.add.text(endX, endY - 17, 'EXIT', { fontSize: '8px', color: '#f2d9a7', fontStyle: 'bold', stroke: '#102638', strokeThickness: 3 }).setOrigin(.5).setDepth(4);
+    }
+  }
+
+  drawBattlefieldLegend() {
+    const legend = getBattlefieldLegend();
+    const x = 20;
+    const y = 536;
+    this.add.rectangle(195, y + 7, 350, 24, 0x0a1d2b, 0.82)
+      .setStrokeStyle(1, 0x82949e, 0.42).setDepth(3);
+    legend.forEach((item, index) => {
+      const itemX = x + index * 88;
+      this.add.circle(itemX + 5, y + 7, item.id === 'build' ? 5 : 4, item.color)
+        .setStrokeStyle(1, 0xe8eee9, 0.65).setDepth(4);
+      this.add.text(itemX + 13, y + 2, item.label, {
+        fontSize: '6px', color: '#e1e9e8', fontStyle: 'bold', letterSpacing: 0.3
+      }).setDepth(4);
+    });
   }
 
   drawScenery(g) {
@@ -256,17 +355,18 @@ export class PlayScene extends Phaser.Scene {
 
   makePads() {
     this.battlefield.pads.forEach(([x, y]) => {
-      const pad = { x, y, built: false, ring: null, core: null, plus: null, zone: null };
+      const pad = { x, y, built: false, ring: null, core: null, plus: null, label: null, zone: null };
       this.createPadVisual(pad);
       this.pads.push(pad);
     });
   }
 
   createPadVisual(pad) {
-    pad.ring = this.add.circle(pad.x, pad.y, 20, 0x102b34, .92).setStrokeStyle(2, this.battlefield.palette.accent).setDepth(6);
-    pad.core = this.add.circle(pad.x, pad.y, 12, 0x1b3e42, 1).setStrokeStyle(1, 0xb3a071).setDepth(7);
-    pad.plus = this.add.text(pad.x, pad.y - 1, '+', { fontSize: '22px', color: '#f1d9ad', fontStyle: 'bold' }).setOrigin(.5).setDepth(8);
-    pad.zone = this.add.zone(pad.x, pad.y, 50, 50).setInteractive({ useHandCursor: true }).setDepth(12);
+    pad.ring = this.add.circle(pad.x, pad.y, 23, 0x071b25, .72).setStrokeStyle(2, 0xe5c985, .92).setDepth(6);
+    pad.core = this.add.circle(pad.x, pad.y, 15, 0x214b50, .98).setStrokeStyle(2, 0x9fc9b6, .9).setDepth(7);
+    pad.plus = this.add.text(pad.x, pad.y - 2, '+', { fontSize: '21px', color: '#fff0c9', fontStyle: 'bold', stroke: '#102638', strokeThickness: 3 }).setOrigin(.5).setDepth(8);
+    pad.label = this.add.text(pad.x, pad.y + 28, 'BUILD', { fontSize: '7px', color: '#f5e6bf', fontStyle: 'bold', stroke: '#102638', strokeThickness: 3, letterSpacing: 0.5 }).setOrigin(.5).setDepth(8);
+    pad.zone = this.add.zone(pad.x, pad.y, 54, 54).setInteractive({ useHandCursor: true }).setDepth(12);
     pad.zone.on('pointerdown', () => this.openBuildMenu(pad));
   }
 
