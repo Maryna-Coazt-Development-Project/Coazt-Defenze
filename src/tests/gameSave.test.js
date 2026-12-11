@@ -12,7 +12,7 @@ function memoryStorage() {
 }
 
 const snapshot = {
-  version: 1, mode: 'campaign', campaignId: 'campaign-1',
+  version: 1, mode: 'campaign', campaignId: 'campaign-1', difficultyId: 'hard',
   credits: 125, lives: 4, wave: 3, score: 850,
   towers: [{ padIndex: 2, typeId: 'marksman', level: 3, specialisation: 'sniper', totalSpent: 180 }],
   castleState: { tier: 2, maxLives: 8, lives: 4 }
@@ -25,6 +25,13 @@ test('game save persists and reloads a complete preparation snapshot', () => {
   assert.deepEqual(JSON.parse(storage.getItem(GAME_SAVE_KEY)), snapshot);
   assert.deepEqual(store.get(), snapshot);
   assert.equal(store.hasSave(), true);
+});
+
+test('game save accepts legacy snapshots without difficulty and rejects invalid difficulty ids', () => {
+  const store = createGameSaveStore(memoryStorage());
+  const { difficultyId, ...legacySnapshot } = snapshot;
+  assert.equal(store.save(legacySnapshot), true);
+  assert.equal(store.save({ ...snapshot, difficultyId: 'nightmare' }), false);
 });
 
 test('game save rejects malformed snapshots', () => {

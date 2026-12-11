@@ -13,6 +13,7 @@ function isValidSave(value) {
     value && value.version === 1 &&
     (value.mode === 'campaign' || value.mode === 'endless') &&
     typeof value.campaignId === 'string' &&
+    (value.difficultyId === undefined || ['easy', 'normal', 'hard'].includes(value.difficultyId)) &&
     Number.isFinite(value.credits) && value.credits >= 0 &&
     Number.isFinite(value.lives) && value.lives >= 0 &&
     Number.isFinite(value.wave) && value.wave >= 0 &&
